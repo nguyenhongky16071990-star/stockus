@@ -4,13 +4,15 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const LW = window.LightweightCharts;
-  const APP_VERSION = '2026.11.18-a'; // phải trùng với APP_VERSION trong pipeline/build.py
+  const APP_VERSION = '2026.12.18-a'; // phải trùng với APP_VERSION trong pipeline/build.py
   const S = { exits: null, groups: null, flow: null, lab: null, cond: null, paper: null, cycle: null, backtest: null, latest: null, history: [], stocks: [], setups: [], extended: [], themes: [], basket: [], industries: [], patterns: null, charts: null };
   const ranges = { up6c: -1, slope: -1, brma: -1 };   // khoảng thời gian của từng biểu đồ
   const built = new Set();    // tab đã vẽ
   const live = {};            // biểu đồ đang hiển thị
   let hlScope = 'top', patDone = false, tsWin = 21, swWin = '5', leadSel = null, slWin = 21, brK = 30;
   let cyKey = 'qqq';
+  let cyTf = 'd';   // khung biểu đồ pha: 'd' ngày, 'w' tuần
+  try { if (localStorage.getItem('cytf') === 'w') cyTf = 'w'; } catch (e) { /* bỏ qua */ }
   const PHC = { 'Tăng': '--good', 'Điều chỉnh': '--warn', 'Giằng co': '--c1', 'Giảm': '--bad' };
   const GDC = { 'Vàng + đầu chu kỳ': '--good', 'Thời điểm vàng': '--good', 'Thuận lợi': '--c4', 'Trung tính': '--warn', 'Bất lợi': '--bad' };
   let grView = 'rsl'; const grOn = new Set();
@@ -147,6 +149,7 @@
     },
     cyc(c, rows) {
       const Y = S.cycle, X = Y[cyKey]; if (!X) return;
+      if (cyTf === 'w') return cycWeek(c, rows, Y, X);
       const LS = (((S.longbt || {}).top || {}).series) || null;
       let pts;
       if (ranges.cyc === -1 && LS && LS.d.length) {
@@ -822,6 +825,79 @@
     $('#mk-src').textContent = `Đo trên ${fdate(R[i0].d)} – ${fdate(R[n - 1].d)} (${L.src || ''}). Mẫu nhỏ (mỗi tín hiệu 8–30 lần) và chủ yếu là thị trường tăng, chỉ có một thị trường giá xuống lớn (2022); các con số tự cập nhật mỗi ngày. Không phải lời khuyên đầu tư.`;
   }
 
+
+  // ---- pha theo TUẦN: cùng quy tắc với pha ngày (pipeline/cycle.py) nhưng mỗi thanh là 1 tuần (giá đóng cửa phiên cuối tuần)
+  const RANKP = { 'Tăng': 3, 'Điều chỉnh': 2, 'Giằng co': 1, 'Giảm': 0 };
+  function phaseOf(cl) {
+    const n = cl.length, ema = (p) => { const k = 2 / (p + 1); let e = null; return cl.map((v, i) => { e = e == null ? v : k * v + (1 - k) * e; return i >= p - 1 ? e : null; }); };
+    const e21 = ema(21), e50 = ema(50), raw = [];
+    for (let i = 0; i < n; i++) {
+      if (e50[i] == null) { raw.push(null); continue; }
+      const c = cl[i], s21 = i >= 5 && e21[i - 5] != null ? e21[i] / e21[i - 5] - 1 : NaN, s50 = i >= 10 && e50[i - 10] != null ? e50[i] / e50[i - 10] - 1 : NaN;
+      let hi = -Infinity; for (let j = Math.max(0, i - 19); j <= i; j++) hi = Math.max(hi, cl[j]);
+      const dd = c / hi - 1;
+      const down = (c < e50[i] && s50 < 0) || (c < e21[i] && s21 < -0.005 && c < e50[i]);
+      const up = c > e21[i] && s21 > 0 && dd >= -0.02, pull = s50 > 0 && dd < -0.02;
+      raw.push(down ? 'Giảm' : up ? 'Tăng' : pull ? 'Điều chỉnh' : 'Giằng co');
+    }
+    // "lên chậm, xuống nhanh": xấu đi đổi ngay; tốt lên phải giữ 3 tuần liên tiếp
+    const out = []; let cur = null, cand = null, cnt = 0;
+    for (const p of raw) {
+      if (!p) { out.push(null); continue; }
+      if (cur == null || p === cur) { cur = p; cand = null; cnt = 0; }
+      else if (RANKP[p] < RANKP[cur]) { cur = p; cand = null; cnt = 0; }
+      else { cnt = p === cand ? cnt + 1 : 1; cand = p; if (cnt >= 3) { cur = p; cand = null; cnt = 0; } }
+      out.push(cur);
+    }
+    return out;
+  }
+  const weekKey = (d) => { const t = new Date(d + 'T00:00:00Z'); const wd = (t.getUTCDay() + 6) % 7; t.setUTCDate(t.getUTCDate() - wd); return t.toISOString().slice(0, 10); };
+  function cycWeek(c, rows, Y, X) {
+    // chuỗi ngày đầy đủ: lịch sử dài (nếu có) nối với dữ liệu của trang, để tuần đầu đã đủ 50 tuần làm EMA
+    const LS = (((S.longbt || {}).top || {}).series) || null;
+    const j0 = X.close.findIndex((v) => isNum(v));
+    const first = Y.dates[j0];
+    let day = Y.dates.map((d, i) => [d, X.close[i], false]).filter(([, v]) => isNum(v));
+    if (LS && LS.d && LS.d.length) {
+      const vals = LS[cyKey], k0 = LS.d.findIndex((d) => d >= first);
+      const scale = cyKey === 'top' && k0 >= 0 && isNum(vals[k0]) && vals[k0] ? X.close[j0] / vals[k0] : 1;
+      day = LS.d.map((d, i) => [d, isNum(vals[i]) ? vals[i] * scale : null, true]).filter(([d, v]) => d < first && isNum(v)).concat(day);
+    }
+    const W = [];
+    for (const [d, v, old] of day) { const k = weekKey(d); const L = W[W.length - 1]; if (L && L.k === k) { L.d = d; L.v = v; L.old = old; } else W.push({ k, d, v, old }); }
+    const ph = phaseOf(W.map((w) => w.v));
+    W.forEach((w, i) => { w.p = ph[i]; });
+    const from = ranges.cyc === -1 ? '' : ranges.cyc === 0 ? first : (rows.length ? rows[0].d : '');
+    const V = W.filter((w) => w.d >= from && w.p);
+    c.timeScale().applyOptions({ minBarSpacing: 0.3 });
+    if (cyKey === 'top') c.priceScale('right').applyOptions({ mode: 1 });
+    const col = (w) => css(PHC[w.p] || '--muted');
+    const oldV = V.filter((w) => w.old), newV = V.filter((w) => !w.old);
+    if (oldV.length) c.addLineSeries({ lineWidth: 2, lineStyle: 2, priceLineVisible: false, lastValueVisible: false }).setData(oldV.map((w) => ({ time: w.d, value: w.v, color: col(w) })));
+    c.addLineSeries({ lineWidth: 2, priceLineVisible: false, title: (cyKey === 'qqq' ? 'QQQ' : 'Top 100') + ' (tuần)' }).setData(newV.map((w) => ({ time: w.d, value: w.v, color: col(w) })));
+    for (const [p, sty, wd, t] of [[10, 3, 1, 'EMA 10 tuần'], [20, 2, 1, 'EMA 20 tuần'], [50, 0, 2, 'EMA 50 tuần']]) {
+      const k = 2 / (p + 1); let e = null;
+      const ser = W.map((w, i) => { e = e == null ? w.v : k * w.v + (1 - k) * e; return i >= p - 1 && w.d >= from ? { time: w.d, value: e } : null; }).filter(Boolean);
+      c.addLineSeries({ color: css(p === 50 ? '--ink' : '--muted'), lineWidth: wd, lineStyle: sty, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, title: t }).setData(ser);
+    }
+    const band = c.addHistogramSeries({ priceScaleId: 'band', priceLineVisible: false, lastValueVisible: false });
+    band.setData(V.map((w) => ({ time: w.d, value: 1, color: col(w) })));
+    c.priceScale('band').applyOptions({ scaleMargins: { top: 0.93, bottom: 0 }, visible: false });
+    // tóm tắt các pha tuần
+    const segs = []; let cur = null;
+    W.forEach((w, i) => { if (!w.p) return; if (!cur || cur.p !== w.p) { cur = { p: w.p, a: i, b: i }; segs.push(cur); } else cur.b = i; });
+    const L = segs[segs.length - 1], med = (a) => { if (!a.length) return null; const b = [...a].sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };
+    const done = segs.slice(0, -1);
+    const parts = ['Tăng', 'Điều chỉnh', 'Giằng co', 'Giảm'].map((q) => { const g = done.filter((s_) => s_.p === q); return g.length ? `${q}: ${g.length} lần, thường ${med(g.map((s_) => s_.b - s_.a + 1))} tuần` : null; }).filter(Boolean);
+    const nt = $('#cy-wk-note');
+    if (nt && L) nt.textContent = `Khung tuần (${fdate(W.find((w) => w.p).d)} – ${fdate(W[W.length - 1].d)}): hiện đang pha ${L.p.toUpperCase()} được ${L.b - L.a + 1} tuần, ${spct((W[L.b].v / W[L.a].v - 1) * 100)} từ ${fdate(W[L.a].d)}. ${parts.join(' · ')}. Tuần cuối có thể chưa kết thúc nên màu tuần này có thể còn đổi.`;
+  }
+  // biểu đồ vẽ lúc khung chưa có kích thước cuối cùng thì chỉ hiện phần cuối: canh lại vài lần
+  function refit(c) {
+    const f = () => { try { c.timeScale().fitContent(); } catch (e) { /* biểu đồ đã bị xóa */ } };
+    requestAnimationFrame(f); setTimeout(f, 300); setTimeout(f, 1200);
+  }
+  window.addEventListener('error', (e) => { if (/Object is disposed/.test(e.message || '')) e.preventDefault(); });
   function drawHistChart(key) {
     const box = $('#ch-' + key);
     if (!box || box.closest('.tab').hidden) return;
@@ -830,7 +906,7 @@
     const rows = days > 0 ? S.history.slice(-days) : S.history;
     const c = baseChart(box);
     CHARTS[key](c, rows);
-    c.timeScale().fitContent();
+    c.timeScale().fitContent(); refit(c);
     live[key] = c;
   }
   function rangeButtons() {
@@ -1271,6 +1347,10 @@
       };
       const setKey = (k) => { cyKey = k; $('#cy-qqq').setAttribute('aria-pressed', String(k === 'qqq')); $('#cy-top').setAttribute('aria-pressed', String(k === 'top')); drawHistChart('cyc'); drawPh(); };
       $('#cy-qqq').addEventListener('click', () => setKey('qqq')); $('#cy-top').addEventListener('click', () => setKey('top'));
+      const setTf = (t) => { cyTf = t; try { localStorage.setItem('cytf', t); } catch (e) { /* bỏ qua */ }
+        $('#cy-d').setAttribute('aria-pressed', String(t === 'd')); $('#cy-w').setAttribute('aria-pressed', String(t === 'w')); $('#cy-wk-note').hidden = t !== 'w'; drawHistChart('cyc'); };
+      $('#cy-d').addEventListener('click', () => setTf('d')); $('#cy-w').addEventListener('click', () => setTf('w'));
+      $('#cy-d').setAttribute('aria-pressed', String(cyTf === 'd')); $('#cy-w').setAttribute('aria-pressed', String(cyTf === 'w')); $('#cy-wk-note').hidden = cyTf !== 'w';
       drawHistChart('cyc'); drawPh();
       const R = Y.stock_recent || {}, B = Y.stock_before || {}, N = Y.stock_now || {};
       const step = (title, main, sub, col) => el('div', { class: 'fl-step', style: `--ph:var(${col})` }, el('span', { class: 'muted small', text: title }), el('b', { text: main }), el('span', { class: 'small', text: sub }));
