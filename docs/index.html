@@ -423,8 +423,11 @@
     <article class="card" id="brma-card">
       <h3>Bao nhiêu mã dẫn đầu còn trên đường trung bình?</h3>
       <p class="note">Mỗi ngày đếm trong nhóm dẫn đầu có bao nhiêu % mã đang nằm trên MA10, MA20, MA50 của CHÍNH nó (khác đường EMA của chỉ số top 100, vốn chỉ là trung bình giá của cả nhóm). Cho biết bao nhiêu mã cùng tham gia: giá trung bình còn cao mà số mã trên MA giảm dần là nhóm đang gãy từ bên trong. Đường kẻ: 50% và 80%.</p>
-      <div class="tools"><span class="muted small">Nhóm:</span><div class="seg" role="group" aria-label="Nhóm" id="brma-k"></div></div>
+      <p class="note"><b>Chốt 21 phiên trước</b>: lấy đúng danh sách của 21 phiên trước (khoảng 1 tháng, trượt theo từng ngày) rồi đếm hôm nay còn bao nhiêu mã trên MA. Đây là số đo thật hơn, vì danh sách <b>Hôm nay</b> đã loại mã gãy và thay mã khỏe vào nên luôn trông đẹp.</p>
+      <div class="tools"><span class="muted small">Nhóm:</span><div class="seg" role="group" aria-label="Nhóm" id="brma-k"></div><span class="muted small">Danh sách:</span><div class="seg" role="group" aria-label="Danh sách" id="brma-src"></div></div>
       <p class="dc-main" id="brma-now"></p>
+      <div class="tbl"><table id="tb-brma-now"></table></div>
+      <p class="note" id="brma-gap"></p>
       <div class="range" data-chart="brma"></div><div class="chart tall-ch" id="ch-brma"></div>
       <h4 class="sub-h">Kiểm chứng: sau mỗi tình huống (lần đầu, cách nhau ≥ 15 phiên)</h4>
       <div class="tbl"><table id="tb-brma"></table></div>
@@ -466,8 +469,19 @@
       <div class="tiles mini" id="cy-swtiles"></div>
       <div class="tbl"><table id="tb-swing"></table></div>
     </article>
+    <article class="card" id="bkth-card">
+      <h3>Ngành nào đang chiếm nhiều trong nhóm 100?</h3>
+      <p class="note">Đếm số mã của mỗi ngành trong nhóm 100 hôm nay và so với 5 phiên, 21 phiên trước. Tăng dần là tiền đang vào ngành đó, giảm dần là đang rút ra. <b>So với bình thường</b>: tỷ trọng của ngành trong nhóm 100 gấp mấy lần tỷ trọng của ngành trong toàn thị trường; trên 1,5 lần là mạnh thật, không chỉ vì ngành có nhiều mã. Bấm một ngành để lọc danh sách bên dưới.</p>
+      <p class="dc-main" id="bkth-now"></p>
+      <div class="tbl"><table id="tb-bkth"></table></div>
+    </article>
     <article class="card">
       <div class="card-top"><h3>Danh sách <span class="bk-n">100</span> mã mạnh nhất hôm nay</h3><button type="button" class="btn sm ghost" id="wl-basket" title="Tải file .txt rồi nhập vào TradingView: Watchlist → Import list">Xuất watchlist TradingView</button></div>
+      <p class="note"><b>Đang tích lũy</b>: có nền đi ngang từ 15 phiên, giá nằm trong khoảng cách MA20 đã chọn (mặc định không dưới MA20 quá 10% và không trên quá 10%), trên EMA 50, không ở giai đoạn 3–4 và ADR từ 2% (loại mã gần như đứng yên, thường là đang bị mua lại). <b>Tích lũy chặt</b>: thêm điều kiện biên độ co hẹp (5 phiên chặt hoặc VCP). Đây là danh sách để xem biểu đồ, chưa phải tín hiệu mua.</p>
+      <div class="tools"><span class="muted small">Lọc:</span><div class="seg" role="group" aria-label="Lọc danh sách" id="bk-f"></div><span class="muted small">Cách MA20:</span><div class="seg" role="group" aria-label="Khoảng cách tới MA20" id="bk-r"></div></div>
+      <div class="tools"><span class="muted small">Bằng chứng dòng tiền:</span><div class="seg" role="group" aria-label="Số bằng chứng tối thiểu" id="bk-e"></div></div>
+      <div class="tools"><span class="muted small">Bắt buộc phải có:</span><div class="chips" role="group" aria-label="Bằng chứng bắt buộc" id="bk-ek"></div></div>
+      <p class="dc-main" id="bk-count"></p>
       <div class="tbl"><table id="tb-basket"></table></div>
     </article>
   </section>

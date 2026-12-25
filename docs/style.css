@@ -84,6 +84,7 @@ td.tk{font-weight:700;font-family:var(--mono)}
 .tag.tt{border-color:var(--c1);color:var(--c1);background:transparent}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{font:inherit;font-family:var(--mono);font-size:.82rem;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;padding:3px 10px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--panel)}
 .chip small{font-family:var(--font);color:var(--muted);margin-left:4px}
 .tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:10px}
 input,select,textarea{font:inherit;font-size:.9rem;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:6px 9px;min-width:0}

@@ -4,12 +4,12 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const LW = window.LightweightCharts;
-  const APP_VERSION = '2026.12.18-a'; // phải trùng với APP_VERSION trong pipeline/build.py
+  const APP_VERSION = '2026.12.26-a'; // phải trùng với APP_VERSION trong pipeline/build.py
   const S = { exits: null, groups: null, flow: null, lab: null, cond: null, paper: null, cycle: null, backtest: null, latest: null, history: [], stocks: [], setups: [], extended: [], themes: [], basket: [], industries: [], patterns: null, charts: null };
   const ranges = { up6c: -1, slope: -1, brma: -1 };   // khoảng thời gian của từng biểu đồ
   const built = new Set();    // tab đã vẽ
   const live = {};            // biểu đồ đang hiển thị
-  let hlScope = 'top', patDone = false, tsWin = 21, swWin = '5', leadSel = null, slWin = 21, brK = 30;
+  let hlScope = 'top', patDone = false, tsWin = 21, swWin = '5', leadSel = null, slWin = 21, brK = 100, brSrc = 'z', bkF = 'all', bkR = 'pm10', bkT = null, bkE = 0; const bkEK = new Set();
   let cyKey = 'qqq';
   let cyTf = 'd';   // khung biểu đồ pha: 'd' ngày, 'w' tuần
   try { if (localStorage.getItem('cytf') === 'w') cyTf = 'w'; } catch (e) { /* bỏ qua */ }
@@ -218,8 +218,8 @@
       const V = P.filter((p) => p.d >= from);
       c.timeScale().applyOptions({ minBarSpacing: 0.05 });
       const ln = (key, color, w, t) => c.addLineSeries({ color: css(color), lineWidth: w, priceLineVisible: false, title: t }).setData(V.filter((p) => isNum(p[key])).map((p) => ({ time: p.d, value: p[key] })));
-      ln('m10', '--c3', 1, 'Trên MA10 %'); ln('m20', '--c2', 1, 'Trên MA20 %');
-      const s50 = c.addLineSeries({ color: css('--ink'), lineWidth: 2, priceLineVisible: false, title: 'Trên MA50 %' }); s50.setData(V.filter((p) => isNum(p.m50)).map((p) => ({ time: p.d, value: p.m50 })));
+      ln('a10', '--c3', 1, 'Trên MA10 %'); ln('a20', '--c2', 3, 'Trên MA20 %');
+      const s50 = c.addLineSeries({ color: css('--ink'), lineWidth: 2, priceLineVisible: false, title: 'Trên MA50 %' }); s50.setData(V.filter((p) => isNum(p.a50)).map((p) => ({ time: p.d, value: p.a50 })));
       s50.createPriceLine({ price: 50, color: css('--muted'), lineStyle: 2, lineWidth: 1, title: '50%' }); s50.createPriceLine({ price: 80, color: css('--good'), lineStyle: 2, lineWidth: 1, title: '80%' });
       c.addLineSeries({ color: css('--muted'), lineWidth: 1, priceScaleId: 'left', priceLineVisible: false, title: 'QQQ' }).setData(V.filter((p) => isNum(p.q)).map((p) => ({ time: p.d, value: p.q })));
       c.applyOptions({ leftPriceScale: { visible: true } }); c.priceScale('left').applyOptions({ mode: 1 });
@@ -391,20 +391,116 @@
   function brmaPoints() {
     const LS = (((S.longbt || {}).lead || {}).series) || {}, K = brK;
     const H = (S.history || []).filter((r) => isNum(r[`k${K}_m50`]) && isNum(r.qqq));
+    // m = danh sách hôm nay, z = danh sách chốt 21 phiên trước
+    const six = (f) => Object.fromEntries(['m', 'z'].flatMap((s) => [10, 20, 50].map((n) => [s + n, f(s + n)])));
     const first = H.length ? H[0].d : '9999';
-    const old = (LS.d || []).map((d, i) => ({ d, q: LS.qqq[i], r: (LS['g' + K] || [])[i], m10: (LS[`m10_${K}`] || [])[i], m20: (LS[`m20_${K}`] || [])[i], m50: (LS[`m50_${K}`] || [])[i] }))
+    const old = (LS.d || []).map((d, i) => ({ d, q: LS.qqq[i], r: (LS['g' + K] || [])[i], ...six((k) => (LS[`${k}_${K}`] || [])[i]) }))
       .filter((p) => p.d < first && isNum(p.m50) && isNum(p.q));
-    const P = old.concat(H.map((r) => ({ d: r.d, q: r.qqq, r: r[`k${K}_r1`], m10: r[`k${K}_m10`], m20: r[`k${K}_m20`], m50: r[`k${K}_m50`] })));
+    const P = old.concat(H.map((r) => ({ d: r.d, q: r.qqq, r: r[`k${K}_r1`], ...six((k) => r[`k${K}_${k}`]) })));
+    const src = P.some((p) => isNum(p.z50)) ? brSrc : 'm';
+    P.src = src;
+    P.forEach((p) => { p.a10 = p[src + 10]; p.a20 = p[src + 20]; p.a50 = p[src + 50]; });
     let g = 100; P.forEach((p) => { p.g = (g *= 1 + (isNum(p.r) ? p.r : 0) / 100); });
     return P;
+  }
+  // danh sách top 100 và bộ lọc "đang tích lũy"
+  const bkD = (r) => (isNum(r.d20) ? r.d20 : r.d21);   // bản dữ liệu cũ chưa có MA20 thì tạm dùng EMA 21
+  const bkP = (r) => (r.close / r.bpiv - 1) * 100;
+  const BK_R = { pm10: ['−10% đến +10%', -10, 10], up10: ['0 đến +10%', 0, 10], pm5: ['−5% đến +5%', -5, 5] };
+  const isAcc = (r) => { const d = bkD(r), [, lo, hi] = BK_R[bkR];
+    return r.bw >= 15 && isNum(d) && d >= lo && d <= hi && !(isNum(r.d50) && r.d50 < 0) && !(r.stage >= 3) && r.adr >= 2; };
+  const isTight = (r) => isAcc(r) && (r.tight5 || r.vcp);
+  // ngành nào chiếm nhiều trong nhóm 100: hôm nay so với 5 và 21 phiên trước
+  function drawBkTheme() {
+    const A = S.basket || [], st = S.stocks || [], has21 = st.some((x) => x.leader21);
+    if (!A.length) return;
+    const cnt = (L) => L.reduce((o, x) => { o[x.theme] = (o[x.theme] || 0) + 1; return o; }, {});
+    const all = cnt(st), c5 = cnt(st.filter((x) => x.leader5)), c21 = cnt(st.filter((x) => x.leader21)), now = cnt(A);
+    const med = (v) => { const x = v.filter(isNum).sort((a, b) => a - b), m = x.length >> 1; return !x.length ? null : x.length % 2 ? x[m] : (x[m - 1] + x[m]) / 2; };
+    const rows = [...new Set([...Object.keys(now), ...Object.keys(c5), ...Object.keys(c21)])].map((th) => { const L = A.filter((r) => r.theme === th), n = L.length, a20 = L.filter((r) => isNum(bkD(r)));
+      return { th, n, d5: n - (c5[th] || 0), d21: has21 ? n - (c21[th] || 0) : null, over: all[th] && st.length ? (n / A.length) / (all[th] / st.length) : null,
+        acc: L.filter(isAcc).length, a20: a20.length ? a20.filter((r) => bkD(r) > 0).length / a20.length * 100 : null, r21: med(L.map((r) => r.r21)),
+        top: L.slice().sort((x, y) => x.rs_pos - y.rs_pos).slice(0, 5).map((r) => r.t).join(', ') }; });
+    const S1 = rows.filter((r) => r.th !== 'Khác').sort((a, b) => b.n - a.n), key = has21 ? 'd21' : 'd5', per = has21 ? '21' : '5';
+    const inn = S1.filter((r) => r[key] >= 2).sort((a, b) => b[key] - a[key]).slice(0, 3), out = S1.filter((r) => r[key] <= -2).sort((a, b) => a[key] - b[key]).slice(0, 3);
+    const two = S1.slice(0, 2), sg = (r) => `${r.th} (${r[key] > 0 ? '+' : '−'}${Math.abs(r[key])})`;
+    $('#bkth-now').replaceChildren(el('b', { text: `${two.map((r) => `${r.th} ${r.n} mã`).join(', ')}: ` }), `chiếm ${pct(two.reduce((a, r) => a + r.n, 0) / A.length * 100, 0)} nhóm 100.`
+      + (inn.length ? ` Vào thêm nhiều nhất sau ${per} phiên: ${inn.map(sg).join(', ')}.` : '') + (out.length ? ` Rút ra: ${out.map(sg).join(', ')}.` : ''));
+    const df = (v) => (isNum(v) ? (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '0') : '—');
+    table($('#tb-bkth'), [
+      { k: 'th', label: 'Ngành', l: true },
+      { k: 'n', label: 'Số mã', f: (r) => n0(r.n) },
+      { k: 'd5', label: 'So 5 phiên', f: (r) => df(r.d5), c: (r) => cls(r.d5) },
+      { k: 'd21', label: 'So 21 phiên', f: (r) => df(r.d21), c: (r) => cls(r.d21) },
+      { k: 'over', label: 'So với bình thường', f: (r) => (isNum(r.over) ? `${n1(r.over)} lần` : '—'), c: (r) => (r.over >= 1.5 ? 'up' : '') },
+      { k: 'acc', label: 'Đang tích lũy', f: (r) => n0(r.acc) },
+      { k: 'a20', label: '% trên MA20', f: (r) => pct(r.a20, 0) },
+      { k: 'r21', label: '1 tháng (trung vị)', f: (r) => spct(r.r21), c: (r) => cls(r.r21) },
+      { k: 'top', label: 'Mã mạnh nhất', l: true },
+    ], rows, { sort: 'n', onRow: (r) => { bkT = bkT === r.th ? null : r.th; drawBasket(); $('#bk-f').closest('article').scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+  }
+  function drawBasket() {
+    drawBkTheme();
+    // 9 bằng chứng dòng tiền của từng mã (cùng dữ liệu với ô "Dòng tiền có thật sự quay lại mã này?")
+    const RM = Object.fromEntries(((S.flow || {}).radar || []).map((x) => [x.t, x])), evOf = (r) => RM[r.t];
+    const has = (r, k) => ((evOf(r) || {}).ev || []).some((e) => e.k === k && e.ok);
+    const base = (S.basket || []).filter((r) => !bkT || r.theme === bkT);
+    const evOk = (r, mn) => (!mn || (evOf(r) || {}).score >= mn) && [...bkEK].every((k) => has(r, k));
+    const A = base.filter((r) => evOk(r, bkE)), F = { all: A, acc: A.filter(isAcc), tight: A.filter(isTight) }, rows = F[bkF];
+    const seg = (id, list, cur, set) => $(id).replaceChildren(...list.map(([k, tx]) => el('button', { type: 'button', 'aria-pressed': String(k === cur), text: tx, onclick: () => { set(k); drawBasket(); } })));
+    seg('#bk-f', [['all', `Tất cả (${A.length})`], ['acc', `Đang tích lũy (${F.acc.length})`], ['tight', `Tích lũy chặt (${F.tight.length})`]], bkF, (k) => { bkF = k; });
+    seg('#bk-r', Object.entries(BK_R).map(([k, v]) => [k, v[0]]), bkR, (k) => { bkR = k; });
+    seg('#bk-e', [0, 5, 6, 7, 8].map((m) => [m, `${m ? `Từ ${m}/9` : 'Tất cả'} (${base.filter((r) => evOk(r, m)).length})`]), bkE, (k) => { bkE = k; });
+    const EV = (((S.flow || {}).radar || [])[0] || {}).ev || [];
+    $('#bk-ek').replaceChildren(...EV.map((e) => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(bkEK.has(e.k)), onclick: () => { if (!bkEK.delete(e.k)) bkEK.add(e.k); drawBasket(); } }, e.label, el('small', { text: String(base.filter((r) => has(r, e.k)).length) }))),
+      ...(bkEK.size || bkE || bkT || bkF !== 'all' ? [el('button', { type: 'button', class: 'btn sm ghost', text: 'Xóa mọi lọc', onclick: () => { bkEK.clear(); bkE = 0; bkT = null; bkF = 'all'; drawBasket(); } })] : []));
+    const soon = rows.filter((r) => { const d = earnDays(r); return d !== null && d <= 7; }).map((r) => r.t);
+    $('#bk-count').replaceChildren(...(bkT ? [`Ngành: ${bkT} `, el('button', { type: 'button', class: 'btn sm ghost', text: 'Bỏ lọc ngành', onclick: () => { bkT = null; drawBasket(); } }), ' '] : []), bkF === 'all' && !bkE && !bkEK.size ? '' : `${rows.length} mã đạt điều kiện.` + (soon.length ? ` Sắp báo cáo lợi nhuận trong 7 ngày: ${soon.join(', ')}.` : ''));
+    $('#wl-basket').onclick = () => exportWatchlist(rows.map((r) => r.t), bkF === 'all' && !bkE && !bkEK.size && !bkT ? 'nhom-manh-nhat' : 'top100-da-loc');
+    table($('#tb-basket'), [
+        { k: 't', label: 'Mã', tk: true },
+        { k: 'rs_pos', label: 'Hạng', f: (r) => n0(r.rs_pos) },
+        { k: 'ind', label: 'Ngành', l: true, f: (r) => r.ind || r.theme },
+        { k: 'ind_rank', label: 'Hạng ngành', f: (r) => (isNum(r.ind_rank) ? `${r.ind_rank}/${S.latest.n_ind}` : '—') },
+        { k: 'close', label: 'Giá', f: (r) => n2(r.close) },
+        { k: 'ev', label: 'Dòng tiền', sv: (r) => (evOf(r) || {}).score ?? null, f: (r) => { const x = evOf(r); return x ? el('span', { class: 'fl-dots', title: x.ev.map((e) => `${e.ok ? '✓' : '✗'} ${e.label}: ${e.detail}`).join('\n') }, ...x.ev.map((e) => el('i', { class: e.ok ? 'on' : '' })), ` ${x.score}/${x.n}`) : '—'; }, title: 'Số bằng chứng dòng tiền trên 9. Bấm tên cột để sắp xếp, rê chuột để xem thiếu gì' },
+        { k: 'd20', label: 'So MA20', f: (r) => spct(bkD(r)), sv: bkD, c: (r) => cls(bkD(r)) },
+        { k: 'bw', label: 'Nền', f: (r) => (r.bw ? `${r.bw} phiên · sâu ${n0(r.bdep)}%` : '—'), title: 'Độ dài và độ sâu của nền đi ngang gần nhất' },
+        { k: 'bpiv', label: 'Cách pivot', f: (r) => (isNum(r.bpiv) ? spct(bkP(r)) : '—'), sv: (r) => (isNum(r.bpiv) ? bkP(r) : null), title: 'Còn cách đỉnh nền bao nhiêu %' },
+        { k: 'vdry', label: 'Khối lượng', f: (r) => (isNum(r.vdry) ? `${n0(r.vdry * 100)}%` : '—'), c: (r) => (r.vdry < 0.8 ? 'up' : ''), title: 'Khối lượng trung bình 10 phiên so với 50 phiên. Dưới 80% là đang cạn, thường tốt khi tích lũy' },
+        { k: 'chg', label: 'Phiên', f: (r) => spct(r.chg), c: (r) => cls(r.chg) },
+        { k: 'r5', label: '5 phiên', f: (r) => spct(r.r5), c: (r) => cls(r.r5) },
+        { k: 'r21', label: '1 tháng', f: (r) => spct(r.r21), c: (r) => cls(r.r21) },
+        { k: 'pk_days', label: 'Từ đỉnh', f: (r) => (isNum(r.pk_days) ? (r.pk_days === 0 ? 'Đỉnh mới' : `${r.pk_days} phiên`) : '—'), c: (r) => (r.pk_days === 0 ? 'up' : r.pk_days > 15 ? 'dn' : ''), title: 'Số phiên kể từ đỉnh 60 phiên' },
+        { k: 'pk_dd', label: 'Cách đỉnh', f: (r) => spct(r.pk_dd), c: (r) => (r.pk_dd < -15 ? 'dn' : '') },
+        { k: 'bo_hold', label: 'Giữ breakout', f: (r) => (isNum(r.bo_hold) ? `${r.bo_hold} phiên` : '—'), title: 'Breakout gần nhất vẫn giữ trên điểm breakout được bao nhiêu phiên' },
+        { k: 'stage', label: 'Giai đoạn', f: (r) => (r.stage ? String(r.stage) : '—'), c: (r) => (r.stage === 2 ? 'up' : r.stage === 4 ? 'dn' : '') },
+        { k: 'setups', label: 'Ghi chú', l: true, f: (r) => { const f = tags(r); if (r.rslead) f.append(el('span', { class: 'tag ld', text: 'RS dẫn trước giá' })); else if (r.rsnh) f.append(el('span', { class: 'tag', text: 'RS đỉnh mới' })); return f; }, sv: (r) => (r.setups || []).length },
+      ], rows, { sort: 'rs_pos', dir: 1, onRow: (r) => openChart(r.t), empty: 'Hôm nay không có mã nào đạt điều kiện.' });
   }
   function drawBrma() {
     const sg = $('#brma-k');
     if (sg && !sg.children.length) sg.replaceChildren(...[[30, 'Top 30'], [100, 'Top 100']].map(([k, tx]) => { const b = el('button', { type: 'button', 'aria-pressed': String(k === brK), text: tx });
       b.addEventListener('click', () => { brK = k; $$('#brma-k button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); drawHistChart('brma'); drawBrma(); }); return b; }));
+    const sr = $('#brma-src');
+    if (sr && !sr.children.length) sr.replaceChildren(...[['z', 'Chốt 21 phiên trước'], ['m', 'Hôm nay']].map(([k, tx]) => { const b = el('button', { type: 'button', 'aria-pressed': String(k === brSrc), text: tx });
+      b.addEventListener('click', () => { brSrc = k; $$('#brma-src button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); drawHistChart('brma'); drawBrma(); }); return b; }));
     const P = brmaPoints(); if (!P.length) { $('#brma-now').textContent = 'Chưa có dữ liệu (có sau lần chạy tới).'; return; }
     const L = P[P.length - 1], L5 = P[P.length - 6] || {};
-    $('#brma-now').replaceChildren(el('b', { text: `Hôm nay, top ${brK}: ` }), `${pct(L.m10, 0)} mã trên MA10, ${pct(L.m20, 0)} trên MA20, ${pct(L.m50, 0)} trên MA50 (5 phiên trước: ${pct(L5.m10, 0)} / ${pct(L5.m20, 0)} / ${pct(L5.m50, 0)}).`);
+    const hasZ = isNum(L.z20) && isNum(L.z50), used = P.src === 'z' ? 'danh sách chốt 21 phiên trước' : 'danh sách hôm nay';
+    // trạng thái đọc từ danh sách chốt, MA20 là chính; ngưỡng chỉ để mô tả, không phải tín hiệu mua bán
+    const up20 = isNum(L5.z20) ? L.z20 - L5.z20 : 0;
+    const state = !hasZ ? '' : L.z20 >= 60 ? (up20 <= -15 ? 'còn khỏe nhưng đang yếu đi nhanh' : 'khỏe') : L.z20 >= 40 ? (up20 >= 10 ? 'đang hồi' : up20 <= -10 ? 'đang yếu đi' : 'lưng chừng') : (up20 >= 10 ? 'yếu nhưng bắt đầu hồi' : 'yếu');
+    $('#brma-now').replaceChildren(el('b', { text: hasZ ? `Top ${brK} của 21 phiên trước đang ${state}: ` : `Top ${brK} hôm nay: ` }),
+      hasZ ? `${pct(L.z20, 0)} số mã còn trên MA20 (5 phiên trước ${pct(L5.z20, 0)}).` : `${pct(L.m10, 0)} trên MA10, ${pct(L.m20, 0)} trên MA20, ${pct(L.m50, 0)} trên MA50. Số của danh sách chốt có sau lần chạy tới.`);
+    table($('#tb-brma-now'), [
+      { k: 'ma', label: 'Đường', l: true },
+      { k: 'z', label: 'Danh sách chốt', f: (r) => pct(r.z, 0) }, { k: 'z5', label: '5 phiên trước', f: (r) => pct(r.z5, 0) },
+      { k: 'm', label: 'Danh sách hôm nay', f: (r) => pct(r.m, 0) },
+      { k: 'gap', label: 'Chênh lệch (điểm)', f: (r) => (isNum(r.gap) ? n0(r.gap) : '—'), c: (r) => (r.gap >= 25 ? 'warn' : '') },
+    ], [10, 20, 50].map((k) => ({ ma: `% trên MA${k}`, z: L['z' + k], z5: L5['z' + k], m: L['m' + k], gap: isNum(L['z' + k]) ? L['m' + k] - L['z' + k] : null })), { sort: null });
+    const gp = hasZ ? L.m20 - L.z20 : null;
+    $('#brma-gap').textContent = gp === null ? '' : gp >= 25 ? `Nhóm đang thay máu: danh sách hôm nay hơn danh sách chốt ${n0(gp)} điểm ở MA20. Mã mạnh của tháng trước đang gãy và bị thay ra; kiểm tra lại các mã đang giữ.` : `Chênh lệch ở MA20 là ${n0(gp)} điểm, dưới 25: mã dẫn đầu cũ và mới không khác nhau nhiều.`;
     const n = P.length, q = P.map((p) => p.q), g = P.map((p) => p.g);
     const minPrev = (key, i, k) => { let m = Infinity; for (let j = Math.max(0, i - k); j < i; j++) if (isNum(P[j][key])) m = Math.min(m, P[j][key]); return m; };
     const maxPrev = (key, i, k) => { let m = -Infinity; for (let j = Math.max(0, i - k); j < i; j++) if (isNum(P[j][key])) m = Math.max(m, P[j][key]); return m; };
@@ -416,12 +512,15 @@
     const all = []; for (let i = 41; i < n; i++) all.push(i);
     const st = (f) => all.filter(f);
     const rows = [row('Mọi ngày (để so sánh)', all),
-      row('% trên MA50 vượt lại 50% sau khi đã dưới 30% (trong 40 phiên)', evs((i) => P[i].m50 >= 50 && minPrev('m50', i, 40) < 30)),
-      row('% trên MA20 vượt 80% sau khi đã dưới 40% (trong 40 phiên): bùng nổ diện rộng', evs((i) => P[i].m20 >= 80 && minPrev('m20', i, 40) < 40)),
-      row('% trên MA10 dưới 20% (quá bán ngắn)', evs((i) => P[i].m10 < 20)),
-      row('% trên MA50 rơi xuống dưới 50% sau khi đã trên 80% (trong 40 phiên): nhóm gãy', evs((i) => P[i].m50 < 50 && maxPrev('m50', i, 40) > 80)),
-      row('Trạng thái: % trên MA50 từ 50% trở lên', st((i) => P[i].m50 >= 50)),
-      row('Trạng thái: % trên MA50 dưới 50%', st((i) => P[i].m50 < 50))];
+      row('% trên MA20 vượt lại 50% sau khi đã dưới 25% (trong 20 phiên): bắt đầu hồi', evs((i) => P[i].a20 >= 50 && minPrev('a20', i, 20) < 25)),
+      row('% trên MA20 vượt 80% sau khi đã dưới 40% (trong 40 phiên): bùng nổ diện rộng', evs((i) => P[i].a20 >= 80 && minPrev('a20', i, 40) < 40)),
+      row('% trên MA20 rơi xuống dưới 40% sau khi đã trên 70% (trong 20 phiên): bắt đầu gãy', evs((i) => P[i].a20 < 40 && maxPrev('a20', i, 20) > 70)),
+      row('% trên MA10 dưới 20% (quá bán ngắn)', evs((i) => P[i].a10 < 20)),
+      row('% trên MA50 vượt lại 50% sau khi đã dưới 30% (trong 40 phiên)', evs((i) => P[i].a50 >= 50 && minPrev('a50', i, 40) < 30)),
+      row('% trên MA50 rơi xuống dưới 50% sau khi đã trên 80% (trong 40 phiên): nhóm gãy', evs((i) => P[i].a50 < 50 && maxPrev('a50', i, 40) > 80)),
+      row('Trạng thái: % trên MA20 từ 60% trở lên', st((i) => P[i].a20 >= 60)),
+      row('Trạng thái: % trên MA20 từ 40% đến dưới 60%', st((i) => P[i].a20 >= 40 && P[i].a20 < 60)),
+      row('Trạng thái: % trên MA20 dưới 40%', st((i) => isNum(P[i].a20) && P[i].a20 < 40))];
     table($('#tb-brma'), [
       { k: 'name', label: 'Tình huống', l: true },
       { k: 'n', label: 'Số lần / phiên', f: (r) => n0(r.n) },
@@ -433,7 +532,7 @@
       { k: 'win', label: '% lần QQQ tăng (3 tháng)', f: (r) => pct(r.win, 0) },
       { k: 'dd5', label: '% lần QQQ giảm > 5% trong tháng', f: (r) => pct(r.dd5, 0) },
     ], rows, { sort: null });
-    $('#brma-note').textContent = `Đo trên ${fdate(P[0].d)} – ${fdate(L.d)}. Phần trước khi trang có dữ liệu riêng dùng lịch sử dài (chỉ các mã còn niêm yết hôm nay, nên năm xấu như 2022 trông nhẹ hơn thực tế). Tình huống có giá trị phải hơn dòng "Mọi ngày".`;
+    $('#brma-note').textContent = `Bảng tính theo ${used}. Đo trên ${fdate(P[0].d)} – ${fdate(L.d)}. Phần trước khi trang có dữ liệu riêng dùng lịch sử dài (chỉ các mã còn niêm yết hôm nay, nên năm xấu như 2022 trông nhẹ hơn thực tế). Tình huống có giá trị phải hơn dòng "Mọi ngày".`;
   }
   function drawUp6Seg() {
     const P = up6Points(); if (!P.length) return;
@@ -1053,23 +1152,7 @@
       const chips = (box, list) => box.replaceChildren(...(list.length ? list.map((t) => el('button', { class: 'chip', type: 'button', onclick: () => openChart(t) }, t, el('small', { text: by[t] ? by[t].theme : '' }))) : [el('span', { class: 'empty', text: 'Không có.' })]));
       chips($('#new-leaders'), S.latest.new_leaders);
       chips($('#lost-leaders'), S.latest.lost_leaders);
-      $('#wl-basket').onclick = () => exportWatchlist(S.basket.map((r) => r.t), 'nhom-manh-nhat');
-      table($('#tb-basket'), [
-        { k: 't', label: 'Mã', tk: true },
-        { k: 'rs_pos', label: 'Hạng', f: (r) => n0(r.rs_pos) },
-        { k: 'ind', label: 'Ngành', l: true, f: (r) => r.ind || r.theme },
-        { k: 'ind_rank', label: 'Hạng ngành', f: (r) => (isNum(r.ind_rank) ? `${r.ind_rank}/${S.latest.n_ind}` : '—') },
-        { k: 'close', label: 'Giá', f: (r) => n2(r.close) },
-        { k: 'chg', label: 'Phiên', f: (r) => spct(r.chg), c: (r) => cls(r.chg) },
-        { k: 'r5', label: '5 phiên', f: (r) => spct(r.r5), c: (r) => cls(r.r5) },
-        { k: 'r21', label: '1 tháng', f: (r) => spct(r.r21), c: (r) => cls(r.r21) },
-        { k: 'pk_days', label: 'Từ đỉnh', f: (r) => (isNum(r.pk_days) ? (r.pk_days === 0 ? 'Đỉnh mới' : `${r.pk_days} phiên`) : '—'), c: (r) => (r.pk_days === 0 ? 'up' : r.pk_days > 15 ? 'dn' : ''), title: 'Số phiên kể từ đỉnh 60 phiên' },
-        { k: 'pk_dd', label: 'Cách đỉnh', f: (r) => spct(r.pk_dd), c: (r) => (r.pk_dd < -15 ? 'dn' : '') },
-        { k: 'bo_hold', label: 'Giữ breakout', f: (r) => (isNum(r.bo_hold) ? `${r.bo_hold} phiên` : '—'), title: 'Breakout gần nhất vẫn giữ trên điểm breakout được bao nhiêu phiên' },
-        { k: 'd21', label: 'So EMA 21', f: (r) => spct(r.d21), c: (r) => cls(r.d21) },
-        { k: 'stage', label: 'Giai đoạn', f: (r) => (r.stage ? String(r.stage) : '—'), c: (r) => (r.stage === 2 ? 'up' : r.stage === 4 ? 'dn' : '') },
-        { k: 'setups', label: 'Ghi chú', l: true, f: (r) => { const f = tags(r); if (r.rslead) f.append(el('span', { class: 'tag ld', text: 'RS dẫn trước giá' })); else if (r.rsnh) f.append(el('span', { class: 'tag', text: 'RS đỉnh mới' })); return f; }, sv: (r) => (r.setups || []).length },
-      ], S.basket, { sort: 'rs_pos', dir: 1, onRow: (r) => openChart(r.t) });
+      drawBasket();
     },
     breadth() {
       const L = S.latest, T = $('#br-tiles'); T.replaceChildren();
