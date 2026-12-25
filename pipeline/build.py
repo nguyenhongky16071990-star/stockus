@@ -27,7 +27,7 @@ DATA = ROOT / "docs" / "data"
 CONFIG = json.loads((ROOT / "pipeline" / "config.json").read_text(encoding="utf-8"))
 INDEXES = ["QQQ", "SPY", "IWM", "SMH", "IGV"]
 FIELDS = ["Open", "High", "Low", "Close", "Volume"]
-APP_VERSION = "2026.12.18-a"  # phải trùng với APP_VERSION trong docs/app.js
+APP_VERSION = "2026.12.26-a"  # phải trùng với APP_VERSION trong docs/app.js
 
 
 # ---------------------------------------------------------------- tải dữ liệu
@@ -212,6 +212,7 @@ class _Light(Exception):
 
 
 LEAD_SIZES = (30, 50, 100, 200)
+FREEZE = 21   # số phiên "chốt" danh sách nhóm dẫn đầu khi đo độ rộng bên trong nhóm
 
 
 def _lead_metrics(C, ret, rs_pos, stage, hi20, qclose) -> dict:
@@ -222,18 +223,22 @@ def _lead_metrics(C, ret, rs_pos, stage, hi20, qclose) -> dict:
     st2   % mã trong nhóm ở giai đoạn 2 (Weinstein)
     beat5 % mã trong nhóm (từ 5 phiên trước) tăng nhanh hơn QQQ trong 5 phiên
     up5   % mã trong nhóm (từ 5 phiên trước) tăng trong 5 phiên: cả nhóm cùng lên hay chỉ vài mã
-    c10   % phần tăng của nhóm đến từ 10 mã tăng mạnh nhất (cao = chỉ vài mã kéo)"""
+    c10   % phần tăng của nhóm đến từ 10 mã tăng mạnh nhất (cao = chỉ vài mã kéo)
+    m10/m20/m50  % mã của danh sách HÔM NAY đang trên MA10/20/50 của chính nó (mã gãy đã bị loại nên thường đẹp hơn thực tế)
+    z10/z20/z50  cùng cách đếm nhưng cho danh sách CHỐT từ FREEZE phiên trước: mã mạnh của tháng trước còn giữ được sức không"""
     import warnings
     warnings.simplefilter("ignore", RuntimeWarning)
     out = {}
     q5 = (qclose / qclose.shift(5) - 1).reindex(C.index).values
     R5, R1 = ret[5].values, ret[1].values
     above = {m: (C > C.rolling(m, min_periods=m).mean()).values for m in (10, 20, 50)}
+    has_c = C.notna().values
     for K in LEAD_SIZES:
         top = (rs_pos <= K)
         p1 = top.shift(1, fill_value=False).astype(bool).values
         p5 = top.shift(5, fill_value=False).astype(bool).values
         tv = top.values
+        fz = top.shift(FREEZE, fill_value=False).astype(bool).values & has_c   # danh sách chốt, bỏ mã không còn giá
         with np.errstate(all="ignore"):
             r1 = np.where(p1, R1, np.nan)
             r5 = np.where(p5, R5, np.nan)
@@ -246,6 +251,10 @@ def _lead_metrics(C, ret, rs_pos, stage, hi20, qclose) -> dict:
             # độ rộng bên trong nhóm: % mã trong nhóm (xếp hạng hôm nay) đang trên MA10 / MA20 / MA50 của chính nó
             for m, ab in above.items():
                 out[f"k{K}_m{m}"] = pd.Series((ab & tv).sum(axis=1) / nn * 100, index=C.index)
+            nz = fz.sum(axis=1).astype(float)
+            nz[nz == 0] = np.nan
+            for m, ab in above.items():
+                out[f"k{K}_z{m}"] = pd.Series((ab & fz).sum(axis=1) / nz * 100, index=C.index)
             n5 = np.isfinite(r5).sum(axis=1).astype(float)
             n5[n5 == 0] = np.nan
             out[f"k{K}_beat5"] = pd.Series((r5 > q5[:, None]).sum(axis=1) / n5 * 100, index=C.index)
@@ -850,6 +859,8 @@ def compute(raw: dict[str, pd.DataFrame], universe: pd.DataFrame, light: bool = 
     BF = _bases.frames(H, L, C, V, v50)
     bl0, bp0, bd0, vc0, qb0, qp0 = (BF[k].iloc[t0] for k in ("blen", "bpiv", "bdep", "vcp", "qb", "qpiv"))
     tight0 = (((H - L) / C * 100).rolling(5).mean() < 0.7 * adr).iloc[t0]
+    d20_0 = ((C / C.rolling(20, min_periods=20).mean() - 1) * 100).iloc[t0]          # % so với MA20 của chính mã
+    vdry0 = (V.rolling(10, min_periods=8).mean() / v50.replace(0, np.nan)).iloc[t0]   # khối lượng 10 phiên so với 50 phiên (dưới 1 = cạn dần)
     stk = []
     for t in stocks:
         if not valid[t].iloc[t0]:
@@ -857,6 +868,7 @@ def compute(raw: dict[str, pd.DataFrame], universe: pd.DataFrame, light: bool = 
         stk.append({
             "bw": int(bl0[t]) if pd.notna(bl0[t]) else 0, "bpiv": r1(bp0[t], 2), "bdep": r1(bd0[t]), "vcp": bool(vc0[t]),
             "qb": bool(qb0[t]), "qpiv": r1(qp0[t], 2), "tight5": bool(tight0[t]),
+            "d20": r1(d20_0[t]), "vdry": r1(vdry0[t], 2),
             "x150": r1((C[t].iloc[t0] / s150[t].iloc[t0] - 1) * 100) if pd.notna(s150[t].iloc[t0]) and s150[t].iloc[t0] else None,
             "t": t, "name": names.get(t) or None, "theme": theme.get(t, "Khác"), "close": r1(C[t].iloc[t0], 2),
             "chg": r1(ret[1][t].iloc[t0] * 100), "r5": r1(ret[5][t].iloc[t0] * 100),
@@ -868,7 +880,7 @@ def compute(raw: dict[str, pd.DataFrame], universe: pd.DataFrame, light: bool = 
             "d50": r1((C[t].iloc[t0] / e50[t].iloc[t0] - 1) * 100),
             "gap921": r1(abs(e9[t].iloc[t0] - e21[t].iloc[t0]) / C[t].iloc[t0] * 100),
             "offhigh": r1((C[t].iloc[t0] / hi252[t].iloc[t0] - 1) * 100) if pd.notna(hi252[t].iloc[t0]) else None,
-            "tt": bool(tt[t].iloc[t0]), "leader": bool(top[t].iloc[t0]), "leader5": bool(top[t].iloc[t0 - 5]),  # một danh sách duy nhất: top 100
+            "tt": bool(tt[t].iloc[t0]), "leader": bool(top[t].iloc[t0]), "leader5": bool(top[t].iloc[t0 - 5]), "leader21": bool(top[t].iloc[t0 - 21]),  # một danh sách duy nhất: top 100
             "rsnh": bool(rs_nh[t].iloc[t0]), "top": bool(top[t].iloc[t0]), "setups": [],
             "rsnh5": bool(rs_nh[t].iloc[-5:].any()),
             "rslead": bool(rs_nh[t].iloc[-5:].any() and pd.notna(hi_all[t].iloc[t0]) and C[t].iloc[t0] < 0.97 * hi_all[t].iloc[t0]),
@@ -1028,7 +1040,8 @@ def compute(raw: dict[str, pd.DataFrame], universe: pd.DataFrame, light: bool = 
             import traceback
             traceback.print_exc()
             print("Radar cổ phiếu lỗi:", e, file=sys.stderr)
-    flow_out["radar"] = radar[:250]
+    in_top = {s["t"] for s in basket}   # luôn giữ đủ mã top 100 để bộ lọc bằng chứng dòng tiền không sót mã
+    flow_out["radar"] = radar[:250] + [x for x in radar[250:] if x["t"] in in_top]
     lab["plans"] = plans
     # kỳ vọng R của các setup (tab Hiệu quả setup) trong từng giai đoạn / mức thời điểm mua: thước đo đúng cho người giao dịch breakout
     try:
