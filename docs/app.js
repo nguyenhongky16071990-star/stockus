@@ -4,7 +4,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const LW = window.LightweightCharts;
-  const APP_VERSION = '2026.12.26-a'; // phải trùng với APP_VERSION trong pipeline/build.py
+  const APP_VERSION = '2026.12.26-b'; // phải trùng với APP_VERSION trong pipeline/build.py
   const S = { exits: null, groups: null, flow: null, lab: null, cond: null, paper: null, cycle: null, backtest: null, latest: null, history: [], stocks: [], setups: [], extended: [], themes: [], basket: [], industries: [], patterns: null, charts: null };
   const ranges = { up6c: -1, slope: -1, brma: -1 };   // khoảng thời gian của từng biểu đồ
   const built = new Set();    // tab đã vẽ
@@ -217,12 +217,21 @@
       const from = ranges.brma === -1 || ranges.brma === 0 ? '' : (rows.length ? rows[0].d : '');
       const V = P.filter((p) => p.d >= from);
       c.timeScale().applyOptions({ minBarSpacing: 0.05 });
-      const ln = (key, color, w, t) => c.addLineSeries({ color: css(color), lineWidth: w, priceLineVisible: false, title: t }).setData(V.filter((p) => isNum(p[key])).map((p) => ({ time: p.d, value: p[key] })));
-      ln('a10', '--c3', 1, 'Trên MA10 %'); ln('a20', '--c2', 3, 'Trên MA20 %');
-      const s50 = c.addLineSeries({ color: css('--ink'), lineWidth: 2, priceLineVisible: false, title: 'Trên MA50 %' }); s50.setData(V.filter((p) => isNum(p.a50)).map((p) => ({ time: p.d, value: p.a50 })));
-      s50.createPriceLine({ price: 50, color: css('--muted'), lineStyle: 2, lineWidth: 1, title: '50%' }); s50.createPriceLine({ price: 80, color: css('--good'), lineStyle: 2, lineWidth: 1, title: '80%' });
-      c.addLineSeries({ color: css('--muted'), lineWidth: 1, priceScaleId: 'left', priceLineVisible: false, title: 'QQQ' }).setData(V.filter((p) => isNum(p.q)).map((p) => ({ time: p.d, value: p.q })));
-      c.applyOptions({ leftPriceScale: { visible: true } }); c.priceScale('left').applyOptions({ mode: 1 });
+      // chỉ vẽ các đường đang được tích; tên đường nằm ở ô tích nên không ghi chữ đè lên biểu đồ
+      let first = null;
+      const on = brLn();
+      for (const [key, , color] of BR_LINES) {
+        if (!on.includes(key) || key === 'q') continue;
+        const ser = c.addLineSeries({ color: css(color), lineWidth: 2, priceLineVisible: false, autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }) });
+        ser.setData(V.filter((p) => isNum(p[key])).map((p) => ({ time: p.d, value: p[key] })));
+        first = first || ser;
+      }
+      if (first) for (const [p, col] of [[50, '--muted'], [80, '--good']]) first.createPriceLine({ price: p, color: css(col), lineStyle: 2, lineWidth: 1, axisLabelVisible: false, title: '' });
+      c.applyOptions({ rightPriceScale: { visible: !!first }, leftPriceScale: { visible: on.includes('q') } });
+      if (on.includes('q')) {
+        c.addLineSeries({ color: css('--muted'), lineWidth: first ? 1 : 2, priceScaleId: 'left', priceLineVisible: false }).setData(V.filter((p) => isNum(p.q)).map((p) => ({ time: p.d, value: p.q })));
+        c.priceScale('left').applyOptions({ mode: 1 });
+      }
     },
     slope(c, rows) {
       const P = slopePoints(); if (!P.length) return;
@@ -478,7 +487,22 @@
         { k: 'setups', label: 'Ghi chú', l: true, f: (r) => { const f = tags(r); if (r.rslead) f.append(el('span', { class: 'tag ld', text: 'RS dẫn trước giá' })); else if (r.rsnh) f.append(el('span', { class: 'tag', text: 'RS đỉnh mới' })); return f; }, sv: (r) => (r.setups || []).length },
       ], rows, { sort: 'rs_pos', dir: 1, onRow: (r) => openChart(r.t), empty: 'Hôm nay không có mã nào đạt điều kiện.' });
   }
+  // các đường có thể tích chọn trên biểu đồ % mã trên MA; nhớ lựa chọn cho lần sau
+  const BR_LINES = [['a10', '% trên MA10', '--c3'], ['a20', '% trên MA20', '--c2'], ['a50', '% trên MA50', '--ink'], ['q', 'QQQ (trục trái)', '--muted']];
+  const brLn = () => { const v = store.get('nk_brma_lines', null); return Array.isArray(v) && v.length ? v : ['a20', 'q']; };
+  function drawBrLines() {
+    const box = $('#brma-lines'); if (!box) return;
+    const on = brLn();
+    box.replaceChildren(...BR_LINES.map(([k, tx, col]) => {
+      const cb = el('input', { type: 'checkbox', id: 'brl-' + k }); cb.checked = on.includes(k);
+      cb.addEventListener('change', () => { const now = BR_LINES.map((x) => x[0]).filter((x) => (x === k ? cb.checked : brLn().includes(x)));
+        if (!now.length) { cb.checked = true; return; }   // luôn còn ít nhất một đường
+        store.set('nk_brma_lines', now); drawHistChart('brma'); });
+      return el('label', { class: 'ln-ck' }, cb, el('i', { style: `background:var(${col})` }), tx);
+    }));
+  }
   function drawBrma() {
+    drawBrLines();
     const sg = $('#brma-k');
     if (sg && !sg.children.length) sg.replaceChildren(...[[30, 'Top 30'], [100, 'Top 100']].map(([k, tx]) => { const b = el('button', { type: 'button', 'aria-pressed': String(k === brK), text: tx });
       b.addEventListener('click', () => { brK = k; $$('#brma-k button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); drawHistChart('brma'); drawBrma(); }); return b; }));

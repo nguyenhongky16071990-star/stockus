@@ -338,3 +338,8 @@ body.fs-open{overflow:hidden}
 .dc-badge{font-weight:700;padding:4px 12px;border-radius:999px;color:var(--panel);background:var(--dc,var(--muted))}
 .dc-main{font-size:1rem;margin:.4rem 0}
 .dc-more summary{cursor:pointer;color:var(--accent);font-size:.88rem}
+
+.ln-cks{display:flex;flex-wrap:wrap;gap:6px 16px}
+.ln-ck{display:inline-flex;align-items:center;gap:7px;font-size:.88rem;cursor:pointer;min-height:32px}
+.ln-ck input{width:18px;height:18px;margin:0;accent-color:var(--accent)}
+.ln-ck i{width:16px;height:3px;border-radius:2px}
