@@ -1176,7 +1176,6 @@
       $('#ck-sum').textContent = `${ng}/${ck.length} thuận lợi`;
       $('#ck-sum').className = 'ck-sum ' + (ng >= 6 ? 'up' : ng >= 4 ? 'wa' : 'dn');
       drawHistChart('qqq'); drawSmi(); drawDecision();
-      try { drawUp6(); drawLead(); drawHistChart('up6c'); drawUp6Seg(); } catch (e) { console.error(e); }
     },
     basket() {
       const B = S.latest.basket;
