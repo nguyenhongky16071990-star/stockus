@@ -63,7 +63,7 @@ main{padding-block:18px 32px;display:flex;flex-direction:column;gap:16px}
 .card h3{margin:0;font-size:1rem;font-weight:600}
 .note{margin:4px 0 8px;font-size:.82rem;color:var(--muted)}
 .chart{position:relative;height:260px;width:100%}
-.chart.big{height:min(62vh,520px)}
+.chart.big{height:max(300px,min(64vh,760px))}
 .range{display:flex;gap:4px;justify-content:flex-end;margin:-4px 0 4px}
 .range button{font:inherit;font-size:.72rem;border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:6px;padding:2px 8px;cursor:pointer}
 .range button[aria-pressed=true]{color:var(--ink);border-color:var(--ink)}
@@ -105,7 +105,7 @@ input[type=search]{flex:1 1 14rem;max-width:22rem}
 .guide p{max-width:80ch}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
 .modal[hidden]{display:none}
-.modal-box{background:var(--panel);border-radius:14px;width:min(1100px,100%);max-height:100%;overflow:auto;padding:16px 18px}
+.modal-box{background:var(--panel);border-radius:14px;width:min(1500px,100%);max-height:100%;overflow:auto;padding:16px 18px}
 .modal-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .x{font-size:1.6rem;line-height:1;background:none;border:0;color:var(--muted);cursor:pointer}
 .m-meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.84rem;color:var(--muted);margin:6px 0}
@@ -343,3 +343,14 @@ body.fs-open{overflow:hidden}
 .ln-ck{display:inline-flex;align-items:center;gap:7px;font-size:.88rem;cursor:pointer;min-height:32px}
 .ln-ck input{width:18px;height:18px;margin:0;accent-color:var(--accent)}
 .ln-ck i{width:16px;height:3px;border-radius:2px}
+
+/* dải mã phía trên biểu đồ */
+.m-nav{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:8px}
+.m-nav[hidden]{display:none}
+.m-strip{flex:1;min-width:0;display:flex;gap:2px;overflow-x:auto;scrollbar-width:thin}
+.tkb,.tkn{font:inherit;border:0;background:none;color:var(--ink);cursor:pointer;border-radius:6px;flex:none}
+.tkb{font-family:var(--mono);font-size:.82rem;padding:6px 9px}
+.tkb:hover,.tkn:hover{background:var(--soft)}
+.tkb[aria-pressed=true]{background:var(--accent);color:var(--panel)}
+.tkn{font-size:1.3rem;line-height:1;padding:4px 10px}
+.m-pos{font-size:.78rem;color:var(--muted);font-family:var(--mono);flex:none}

@@ -4,7 +4,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const LW = window.LightweightCharts;
-  const APP_VERSION = '2026.12.27-a'; // phải trùng với APP_VERSION trong pipeline/build.py
+  const APP_VERSION = '2026.12.27-b'; // phải trùng với APP_VERSION trong pipeline/build.py
   const S = { exits: null, groups: null, flow: null, lab: null, cond: null, paper: null, cycle: null, backtest: null, latest: null, history: [], stocks: [], setups: [], extended: [], themes: [], basket: [], industries: [], patterns: null, charts: null };
   const ranges = { up6c: -1, slope: -1, brma: -1 };   // khoảng thời gian của từng biểu đồ
   const built = new Set();    // tab đã vẽ
@@ -1082,7 +1082,7 @@
       const shown = opt.limit && sorted.length > opt.limit ? sorted.slice(0, opt.limit) : sorted;
       tbody.replaceChildren(...shown.map((r) => {
         const tr = el('tr', { class: [opt.onRow ? 'click' : '', opt.rowClass ? opt.rowClass(r) : ''].join(' ').trim() || null });
-        if (opt.onRow) tr.addEventListener('click', (e) => { if (!e.target.closest('button')) opt.onRow(r); });
+        if (opt.onRow) tr.addEventListener('click', (e) => { if (e.target.closest('button')) return; navFrom(shown.filter((x) => x.t).map((x) => ({ t: x.t, on: x === r, go: () => opt.onRow(x) }))); opt.onRow(r); });
         for (const c of cols) {
           const td = el('td', { class: [c.l ? 'l' : '', c.tk ? 'tk' : '', c.c ? c.c(r) : ''].join(' ').trim() || null, title: c.tk && r.name ? r.name : null });
           const v = c.f ? c.f(r) : r[c.k];
@@ -2169,9 +2169,39 @@
   }
 
   // ------------------------------------------------------------ biểu đồ từng mã
-  let modalChart = null;
+  let modalChart = null, openSeq = 0;
+  // danh sách mã đang xem: bấm một mã trong bảng/nhóm nào thì dải mã phía trên biểu đồ là chính danh sách đó
+  let navNext = null, nav = null, navGo = false;
+  function navFrom(list) {
+    const seen = new Map(); list.forEach((x) => { if (!seen.has(x.t) || x.on) seen.set(x.t, x); });
+    navNext = [...seen.values()]; setTimeout(() => { navNext = null; }, 0);
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('button.chip'); if (!b || b.closest('#modal')) return;
+    const tk = (x) => ((x.firstChild || {}).textContent || '').trim();
+    navFrom([...b.parentElement.querySelectorAll('button.chip')].filter((x) => /^[A-Z][A-Z0-9.\-]{0,6}$/.test(tk(x))).map((x) => ({ t: tk(x), on: x === b, go: () => x.click() })));
+  }, true);
+  function navStep(k) { if (!nav || nav.list.length < 2) return; const n = nav.list.length; navTo((nav.i + k + n) % n); }
+  function navTo(i) { nav.i = i; navGo = true; try { nav.list[i].go(); } finally { navGo = false; } }
+  function drawNav(t) {
+    if (!navGo) { const l = navNext && navNext.some((x) => x.t === t) ? navNext : [{ t }]; nav = { list: l, i: l.findIndex((x) => x.t === t) }; }
+    const n = nav.list.length, box = $('#m-nav'), strip = $('#m-strip');
+    box.hidden = n < 2; $('#m-hint').hidden = n < 2;
+    if (n < 2) return;
+    $('#m-pos').textContent = `${nav.i + 1}/${n}`;
+    if (!navGo || strip.childElementCount !== n) strip.replaceChildren(...nav.list.map((x, i) => el('button', { type: 'button', class: 'tkb', text: x.t, onclick: () => navTo(i) })));
+    [...strip.children].forEach((b, i) => b.setAttribute('aria-pressed', String(i === nav.i)));
+    const b = strip.children[nav.i]; strip.scrollLeft = b.offsetLeft - strip.offsetLeft - strip.clientWidth / 2 + b.offsetWidth / 2;
+  }
+  async function getChart(t) {
+    const v = encodeURIComponent(S.latest.generated || '');
+    if (!S.charts) { try { S.charts = await (await fetch(`data/charts.json?v=${v}`)).json(); } catch (e) { S.charts = {}; } }
+    if (!S.charts[t]) { try { const r = await fetch(`data/charts/${encodeURIComponent(t)}.json?v=${v}`); if (r.ok) S.charts[t] = await r.json(); } catch (e) { /* không có biểu đồ */ } }
+    return S.charts[t];
+  }
   async function openChart(t, setup) {
-    const m = $('#modal'); m.hidden = false;
+    const m = $('#modal'), fresh = m.hidden, seq = ++openSeq; m.hidden = false;
+    drawNav(t);
     const s = S.stocks.find((x) => x.t === t) || {};
     $('#m-title').textContent = s.name ? `${t} · ${s.name}` : t;
     const meta = $('#m-meta'); meta.replaceChildren();
@@ -2179,10 +2209,12 @@
     add('Ngành', s.ind || s.theme || '—'); if (isNum(s.ind_rank)) add('Hạng ngành', `${s.ind_rank}/${S.latest.n_ind}`); add('RS', n0(s.rs)); if (isNum(s.rs_pos)) add('Hạng RS', n0(s.rs_pos));
     if (s.stage) add('Giai đoạn', String(s.stage)); if (isNum(s.rev_yoy)) add('DT quý', spct(s.rev_yoy)); if (isNum(s.eps_yoy)) add('EPS quý', spct(s.eps_yoy)); if (s.earn) add('Báo cáo', fdate(s.earn)); add('Giá', n2(s.close)); add('1 tháng', spct(s.r21)); add('3 tháng', spct(s.r63)); add('Biên độ ngày', pct(s.adr)); add('So EMA 21', spct(s.d21));
     const box = $('#ch-modal');
-    if (!S.charts) { box.textContent = 'Đang tải biểu đồ…'; try { S.charts = await (await fetch(`data/charts.json?v=${encodeURIComponent(S.latest.generated || '')}`)).json(); } catch (e) { S.charts = {}; } }
-    const d = S.charts[t];
     if (modalChart) { modalChart.remove(); modalChart = null; }
-    if (!d) { box.replaceChildren(el('p', { class: 'empty', text: 'Chỉ lưu biểu đồ cho top 100 và mã có setup để trang nhẹ. Mã này hiện không thuộc nhóm đó.' })); }
+    if (!S.charts || !S.charts[t]) box.textContent = 'Đang tải biểu đồ…';
+    const d = await getChart(t);
+    if (seq !== openSeq || m.hidden) return;   // đã chuyển sang mã khác hoặc đã đóng
+    if (modalChart) { modalChart.remove(); modalChart = null; }
+    if (!d) { box.replaceChildren(el('p', { class: 'empty', text: 'Chưa có biểu đồ cho mã này (có thể mã đã ngừng quét). Bấm “Mở trên TradingView” để xem.' })); }
     else {
       const c = baseChart(box); modalChart = c;
       const cs = c.addCandlestickSeries({ upColor: css('--good'), downColor: css('--bad'), wickUpColor: css('--good'), wickDownColor: css('--bad'), borderVisible: false, priceLineVisible: false });
@@ -2205,7 +2237,7 @@
     $('#m-actions').replaceChildren(...[
       setup ? el('button', { class: 'btn', type: 'button', text: 'Ghi vào nhật ký', onclick: () => { closeModal(); prefillJournal(setup); } }) : null,
       el('a', { class: 'btn ghost', href: `https://www.tradingview.com/chart/?symbol=${encodeURIComponent(t)}`, target: '_blank', rel: 'noopener', text: 'Mở trên TradingView' })].filter(Boolean));
-    $('#m-close').focus();
+    if (fresh) $('#m-close').focus();
   }
   function icTable() {
     const H = S.history, n = H.length; if (n < 260) { $('#ic-sum').textContent = 'Chưa đủ lịch sử để kiểm tra.'; return; }
@@ -2280,7 +2312,10 @@
   function closeModal() { $('#modal').hidden = true; if (modalChart) { modalChart.remove(); modalChart = null; } }
   $('#m-close').addEventListener('click', closeModal);
   $('#modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#modal').hidden) closeModal(); });
+  document.addEventListener('keydown', (e) => { if ($('#modal').hidden) return;
+    if (e.key === 'Escape') closeModal();
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); navStep(e.key === 'ArrowRight' ? 1 : -1); } });
+  $('#m-prev').addEventListener('click', () => navStep(-1)); $('#m-next').addEventListener('click', () => navStep(1));
 
   // ------------------------------------------------------------ nhật ký
   const Journal = (() => {

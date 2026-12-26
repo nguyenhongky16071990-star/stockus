@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import math
 import os
 import sys
@@ -27,7 +28,7 @@ DATA = ROOT / "docs" / "data"
 CONFIG = json.loads((ROOT / "pipeline" / "config.json").read_text(encoding="utf-8"))
 INDEXES = ["QQQ", "SPY", "IWM", "SMH", "IGV"]
 FIELDS = ["Open", "High", "Low", "Close", "Volume"]
-APP_VERSION = "2026.12.27-a"  # phải trùng với APP_VERSION trong docs/app.js
+APP_VERSION = "2026.12.27-b"  # phải trùng với APP_VERSION trong docs/app.js
 
 
 # ---------------------------------------------------------------- tải dữ liệu
@@ -1090,6 +1091,21 @@ def compute(raw: dict[str, pd.DataFrame], universe: pd.DataFrame, light: bool = 
             "e9": [r1(x, 2) for x in e9[t].iloc[-k:]], "e21": [r1(x, 2) for x in e21[t].iloc[-k:]], "e50": [r1(x, 2) for x in e50[t].iloc[-k:]],
             "avl": [r1(x, 2) for x in av_low[-k:]], "avg": [r1(x, 2) for x in av_gap[-k:]],
         }
+    # các mã còn lại: mỗi mã một tệp nhỏ trong data/charts/, trang chỉ tải khi bấm vào mã đó
+    charts_more = {}
+    try:
+        k = 160
+        dl = [x.strftime("%Y-%m-%d") for x in dates[-k:]]
+        def _ls(a, nd=2):
+            return [round(float(x), nd) if np.isfinite(x) else None for x in np.asarray(a, dtype=float)[-k:]]
+        for t in sdict:
+            if t in charts:
+                continue
+            av_low, av_gap, *_ = sdict[t].get("_av", (np.full(len(dates), np.nan),) * 2)
+            charts_more[t] = json.dumps({"d": dl, "o": _ls(O[t]), "h": _ls(H[t]), "l": _ls(L[t]), "c": _ls(C[t]), "v": _ls(V[t], 0),
+                                         "e9": _ls(e9[t]), "e21": _ls(e21[t]), "e50": _ls(e50[t]), "avl": _ls(av_low), "avg": _ls(av_gap)}, separators=(",", ":"))
+    except Exception as e:
+        print("Biểu đồ các mã còn lại lỗi:", e, file=sys.stderr)
     for s in stk:
         s.pop("_av", None)
 
@@ -1151,7 +1167,7 @@ def compute(raw: dict[str, pd.DataFrame], universe: pd.DataFrame, light: bool = 
     latest["notes_patterns"] = pattern_notes(pat_stats)
     patterns = {"stats": pat_stats, "dates": [d.strftime("%Y-%m-%d") for d in dates[-keep_n:]], "series": pat_series}
     return {"latest": latest, "history": history, "stocks": stk, "setups": setups, "extended": extended,
-            "themes": themes, "basket": basket, "charts": charts, "industries": industries, "patterns": patterns, "backtest": bt, "cycle": cyc, "cond": cond, "flow": flow_out, "lab": lab, "groups": groups_out, "exits": exits, "smi": smi_out}
+            "themes": themes, "basket": basket, "charts": charts, "charts_more": charts_more, "industries": industries, "patterns": patterns, "backtest": bt, "cycle": cyc, "cond": cond, "flow": flow_out, "lab": lab, "groups": groups_out, "exits": exits, "smi": smi_out}
 
 
 def _p(x, d=1):
@@ -1318,6 +1334,11 @@ def write(out: dict) -> None:
     for k in ("latest", "history", "stocks", "setups", "extended", "themes", "basket", "charts", "industries", "patterns", "backtest", "cycle", "flow", "lab", "groups", "exits", "smi", "paper", "q25long", "longbt"):
         (DATA / f"{k}.json").write_text(json.dumps(out.get(k, {}), ensure_ascii=False, separators=(",", ":"), default=_jd), encoding="utf-8")
     # lưu lại ảnh chụp setup + tổng quan mỗi ngày để thống kê về sau
+    more = DATA / "charts"
+    more.mkdir(exist_ok=True)
+    for t, js in (out.get("charts_more") or {}).items():
+        if re.fullmatch(r"[A-Z0-9.\-]+", t):
+            (more / f"{t}.json").write_text(js, encoding="utf-8")
     snap = DATA / "archive"
     snap.mkdir(exist_ok=True)
     day = out["latest"]["asof"]

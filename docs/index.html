@@ -723,10 +723,12 @@
 
 <div class="modal" id="modal" hidden>
   <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="m-title">
+    <div class="m-nav" id="m-nav" hidden><button type="button" class="tkn" id="m-prev" aria-label="Mã trước">‹</button><div class="m-strip" id="m-strip" role="group" aria-label="Các mã trong danh sách"></div><button type="button" class="tkn" id="m-next" aria-label="Mã sau">›</button><span class="m-pos" id="m-pos"></span></div>
     <div class="modal-head"><h3 id="m-title">—</h3><button type="button" class="x" id="m-close" aria-label="Đóng">×</button></div>
     <div class="m-meta" id="m-meta"></div>
     <div class="m-legend"><span><i style="background:var(--c1)"></i>EMA 9</span><span><i style="background:var(--c2)"></i>EMA 21</span><span><i style="background:var(--c3)"></i>EMA 50</span><span><i style="background:var(--c4)"></i>AVWAP từ đáy</span><span><i style="background:var(--c5)"></i>AVWAP từ gap</span></div>
     <div class="chart big" id="ch-modal"></div>
+    <p class="note" id="m-hint" hidden>Bấm mã ở dải trên, hoặc phím ← → để chuyển mã trong danh sách.</p>
     <div class="m-plans" id="m-plans"></div>
     <div class="m-actions" id="m-actions"></div>
   </div>
