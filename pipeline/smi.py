@@ -15,6 +15,8 @@ import pandas as pd
 
 K, D, E = 5, 3, 3   # theo cài đặt của người dùng (trước đây 10-3-3)
 OS = -40   # ngưỡng quá bán
+PK_TURN = 20    # SMI phải lùi ít nhất chừng này điểm thì mới tính là đã tạo xong một đỉnh (hoặc đáy)
+PK_TOL = 0.03   # đỉnh giá sau được thấp hơn đỉnh trước tối đa 3% (giá đi ngang hoặc cao hơn)
 
 
 def _r(x, d=1):
@@ -129,6 +131,63 @@ def gate_test(df: pd.DataFrame, since: str | None = None) -> dict:
     return {"from": dl.index[allI[0]].strftime("%Y-%m-%d") if allI else None, "rows": rows, "flips_per_year": _r(flips / yrs, 1)}
 
 
+def divergences(w: pd.DataFrame, s: pd.Series, n_ok: int) -> dict:
+    """Phân kỳ âm: nối các đỉnh SMI tuần liên tiếp, đỉnh sau thấp hơn đỉnh trước trong khi giá đi ngang hoặc cao hơn.
+    2 đỉnh = 1 đoạn, 3 đỉnh = 2 đoạn. SMI xuống vùng quá bán thì đếm lại từ đầu.
+    Mỗi lần chỉ được ghi ở tuần đỉnh SMI đã xác nhận (SMI lùi >= PK_TURN điểm), nên không nhìn trước tương lai.
+    n_ok: số tuần đã đóng cửa; tuần đang chạy không được dùng để xác nhận."""
+    S, C, H, L = s.values, w["Close"].values, w["High"].values, w["Low"].values
+    n, d = len(w), [x.strftime("%Y-%m-%d") for x in w.index]
+    i0 = 30
+    out, pk, cnt, up, m = [], None, 0, True, i0
+    for i in range(i0 + 1, n_ok):
+        if not (math.isfinite(S[i]) and math.isfinite(S[m])):
+            m = i
+            continue
+        if S[i] < OS:
+            pk, cnt = None, 0
+        if up:
+            if S[i] > S[m]:
+                m = i
+            elif S[m] - S[i] >= PK_TURN:
+                if S[m] > 0:
+                    a, b = max(0, m - 2), min(i, m + 2) + 1
+                    h = a + int(np.argmax(H[a:b]))   # tuần có đỉnh giá quanh đỉnh SMI
+                    if pk is not None and S[m] < S[pk[0]] and H[h] >= H[pk[1]] * (1 - PK_TOL):
+                        cnt += 1
+                        f = lambda k: _r((C[i + k] / C[i] - 1) * 100) if i + k < n else None
+                        low = lambda k: _r((L[i + 1:i + k + 1].min() / C[i] - 1) * 100) if i + k < n else None
+                        out.append({"d": d[i], "c": _r(C[i], 2), "seg": cnt, "s1": [d[pk[0]], _r(S[pk[0]])], "s2": [d[m], _r(S[m])],
+                                    "p1": [d[pk[1]], _r(H[pk[1]], 2)], "p2": [d[h], _r(H[h], 2)],
+                                    "w4": f(4), "w13": f(13), "w26": f(26), "dd13": low(13), "dd26": low(26)})
+                    else:
+                        cnt = 0
+                    pk = (m, h) if S[i] >= OS else None
+                    if pk is None:
+                        cnt = 0
+                up, m = False, i
+        elif S[i] < S[m]:
+            m = i
+        elif S[i] - S[m] >= PK_TURN:
+            up, m = True, i
+    every = [{"w4": (C[i + 4] / C[i] - 1) * 100 if i + 4 < n else None, "w13": (C[i + 13] / C[i] - 1) * 100 if i + 13 < n else None,
+              "dd13": (L[i + 1:i + 14].min() / C[i] - 1) * 100 if i + 13 < n else None,
+              "dd26": (L[i + 1:i + 27].min() / C[i] - 1) * 100 if i + 26 < n else None} for i in range(i0, n_ok)]
+
+    def row(name, rows):
+        g = lambda k: [r[k] for r in rows if r[k] is not None]
+        av = lambda k: {"n": len(g(k)), "avg": _r(np.mean(g(k))), "win": _r(np.mean([x > 0 for x in g(k)]) * 100, 0)} if g(k) else {"n": 0}
+        bad = lambda k: _r(np.mean([x < -10 for x in g(k)]) * 100, 0) if g(k) else None
+        return {"g": name, "n": len(rows), "w4": av("w4"), "w13": av("w13"), "bad13": bad("dd13"), "bad26": bad("dd26")}
+
+    last = out[-1] if out else None
+    k = d.index(last["d"]) if last else None
+    return {"list": out, "stats": [row("Mọi tuần (để so sánh)", every), row("Phân kỳ 1 đoạn (2 đỉnh)", [r for r in out if r["seg"] == 1]),
+                                   row("Phân kỳ từ 2 đoạn (3 đỉnh trở lên)", [r for r in out if r["seg"] >= 2])],
+            "now": {"last": last, "weeks": n - 1 - k if last else None,
+                    "reset": bool(last and np.nanmin(S[k:]) < OS), "peak": [d[pk[0]], _r(S[pk[0]])] if pk else None, "seg": cnt}}
+
+
 def compute(fallback: pd.DataFrame | None = None, long: pd.DataFrame | None = None) -> dict:
     src = "Yahoo (từ 1999)"
     df = long if long is not None else _load_long()
@@ -181,9 +240,15 @@ def compute(fallback: pd.DataFrame | None = None, long: pd.DataFrame | None = No
         gates = {"long": gate_test(df), "since2020": gate_test(df, "2020-01-01")}
     except Exception as e:
         print("SMI: lỗi kiểm chứng quy tắc mua:", e, file=sys.stderr)
+    div = {}
+    try:
+        closed = n if df.index[-1].weekday() == 4 else n - 1   # tuần chưa đến thứ Sáu coi như chưa đóng
+        div = divergences(w, s, closed)
+    except Exception as e:
+        print("SMI: lỗi tính phân kỳ âm:", e, file=sys.stderr)
     tail = w.iloc[-400:]
     st_, sg_ = s.iloc[-400:], sg.iloc[-400:]
     series = [[d.strftime("%Y-%m-%d"), _r(o, 2), _r(hh, 2), _r(lw, 2), _r(cl, 2), _r(a, 1), _r(b, 1)]
               for d, o, hh, lw, cl, a, b in zip(tail.index, tail["Open"], tail["High"], tail["Low"], tail["Close"], st_, sg_)]
     return {"src": src, "from": w.index[30].strftime("%Y-%m-%d"), "to": w.index[-1].strftime("%Y-%m-%d"), "base": base,
-            "groups": groups, "signals": sig, "now": now, "series": series, "gates": gates}
+            "groups": groups, "signals": sig, "now": now, "series": series, "gates": gates, "div": div}

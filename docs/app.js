@@ -4,7 +4,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const LW = window.LightweightCharts;
-  const APP_VERSION = '2026.12.26-b'; // phải trùng với APP_VERSION trong pipeline/build.py
+  const APP_VERSION = '2026.12.27-a'; // phải trùng với APP_VERSION trong pipeline/build.py
   const S = { exits: null, groups: null, flow: null, lab: null, cond: null, paper: null, cycle: null, backtest: null, latest: null, history: [], stocks: [], setups: [], extended: [], themes: [], basket: [], industries: [], patterns: null, charts: null };
   const ranges = { up6c: -1, slope: -1, brma: -1 };   // khoảng thời gian của từng biểu đồ
   const built = new Set();    // tab đã vẽ
@@ -773,12 +773,18 @@
     const c1 = baseChart($('#ch-smi'));
     const cs = c1.addCandlestickSeries({ upColor: css('--good'), downColor: css('--bad'), borderVisible: false, wickUpColor: css('--good'), wickDownColor: css('--bad'), priceLineVisible: false });
     cs.setData(rows.filter((r) => isNum(r[4])).map((r) => ({ time: r[0], open: r[1], high: r[2], low: r[3], close: r[4] })));
-    cs.setMarkers((M.signals || []).filter((x) => x.d >= t0).map((x) => ({ time: x.d, position: 'belowBar', shape: 'arrowUp', color: css(G[x.grp] || '--muted'), text: x.grp === 'Tốt' ? 'Mua' : x.grp === 'Tránh' ? 'Tránh' : 'Chờ' })));
+    const DV = M.div || {}, dv = (DV.list || []).filter((x) => x.s1[0] >= t0 && x.p1[0] >= t0);
+    cs.setMarkers((M.signals || []).filter((x) => x.d >= t0).map((x) => ({ time: x.d, position: 'belowBar', shape: 'arrowUp', color: css(G[x.grp] || '--muted'), text: x.grp === 'Tốt' ? 'Mua' : x.grp === 'Tránh' ? 'Tránh' : 'Chờ' }))
+      .concat(dv.map((x) => ({ time: x.d, position: 'aboveBar', shape: 'arrowDown', color: css('--bad'), text: 'PK' + x.seg }))).sort((x, y) => (x.time < y.time ? -1 : x.time > y.time ? 1 : 0)));
+    // đường nối đỉnh của phân kỳ âm, vẽ trên cả giá và SMI
+    const seg = (c, p, q) => { if (p[0] < q[0]) c.addLineSeries({ color: css('--bad'), lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }).setData([{ time: p[0], value: p[1] }, { time: q[0], value: q[1] }]); };
+    dv.forEach((x) => seg(c1, x.p1, x.p2));
     c1.timeScale().fitContent(); live.smi = c1;
     const c2 = baseChart($('#ch-smi2'));
     const a = c2.addLineSeries({ color: css('--c1'), lineWidth: 2, priceLineVisible: false, title: 'SMI' }); a.setData(rows.filter((r) => isNum(r[5])).map((r) => ({ time: r[0], value: r[5] })));
     c2.addLineSeries({ color: css('--c2'), lineWidth: 1, priceLineVisible: false, title: 'Tín hiệu' }).setData(rows.filter((r) => isNum(r[6])).map((r) => ({ time: r[0], value: r[6] })));
     a.createPriceLine({ price: 40, color: css('--bad'), lineStyle: 2, lineWidth: 1, title: 'Quá mua' }); a.createPriceLine({ price: -40, color: css('--good'), lineStyle: 2, lineWidth: 1, title: 'Quá bán' });
+    dv.forEach((x) => seg(c2, x.s1, x.s2));
     c2.timeScale().fitContent(); live.smi2 = c2;
     const sync = (x, y) => x.timeScale().subscribeVisibleLogicalRangeChange((r) => { if (r) y.timeScale().setVisibleLogicalRange(r); });
     sync(c1, c2); sync(c2, c1);
@@ -788,6 +794,18 @@
     const last = N.last ? ` Tín hiệu gần nhất: tuần ${fdate(N.last.d)} (${N.last.grp}), cách đây ${N.weeks_since} tuần.` : '';
     $('#smi-now').replaceChildren(el('b', { text: 'Hôm nay: ' }), st + last);
     const f = (o) => (o && o.n ? `${spct(o.avg)} · thắng ${o.win}%` : '—');
+    const dn = DV.now || {}, dl = dn.last;
+    $('#smi-div-now').replaceChildren(...(dl ? [el('b', { text: 'Phân kỳ âm: ' }), dn.reset ? `nhịp này chưa có. Lần gần nhất: ${dl.seg} đoạn, tuần ${fdate(dl.d)}; sau đó SMI đã xuống vùng quá bán nên đếm lại từ đầu.`
+      : dn.weeks <= 26 && dn.seg ? `đang có ${dl.seg} đoạn, xác nhận tuần ${fdate(dl.d)} (cách đây ${dn.weeks} tuần). ${dl.seg >= 2 ? 'Rủi ro giảm sâu cao hơn bình thường: ngừng mua thêm, kéo cắt lỗ sát hơn.' : 'Một đoạn chưa đủ để coi là xấu: theo dõi đỉnh SMI kế tiếp.'}`
+        : `hiện chưa có. Lần gần nhất: ${dl.seg} đoạn, tuần ${fdate(dl.d)}.`] : []));
+    if ((DV.stats || []).length) table($('#tb-smi-div'), [
+      { k: 'g', label: 'Phân kỳ âm: kiểm chứng', l: true },
+      { k: 'n', label: 'Số lần', f: (r) => n0(r.n) },
+      { k: 'w4', label: '1 tháng sau', f: (r) => f(r.w4), sv: (r) => r.w4.avg ?? -99 },
+      { k: 'w13', label: '3 tháng sau', f: (r) => f(r.w13), sv: (r) => r.w13.avg ?? -99 },
+      { k: 'bad13', label: '% lần giảm > 10% trong 3 tháng', f: (r) => pct(r.bad13, 0) },
+      { k: 'bad26', label: '% lần giảm > 10% trong 6 tháng', f: (r) => pct(r.bad26, 0) },
+    ], DV.stats, { sort: null });
     table($('#tb-smi'), [
       { k: 'g', label: 'Nhóm tín hiệu', l: true, f: (r) => r.g, c: (r) => (r.g === 'Tốt' ? 'up' : r.g === 'Tránh' ? 'dn' : '') },
       { k: 'desc', label: 'Điều kiện', l: true },
