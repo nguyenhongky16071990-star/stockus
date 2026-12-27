@@ -4,12 +4,12 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const LW = window.LightweightCharts;
-  const APP_VERSION = '2026.12.27-b'; // phải trùng với APP_VERSION trong pipeline/build.py
+  const APP_VERSION = '2026.12.28-a'; // phải trùng với APP_VERSION trong pipeline/build.py
   const S = { exits: null, groups: null, flow: null, lab: null, cond: null, paper: null, cycle: null, backtest: null, latest: null, history: [], stocks: [], setups: [], extended: [], themes: [], basket: [], industries: [], patterns: null, charts: null };
   const ranges = { up6c: -1, slope: -1, brma: -1 };   // khoảng thời gian của từng biểu đồ
   const built = new Set();    // tab đã vẽ
   const live = {};            // biểu đồ đang hiển thị
-  let hlScope = 'top', patDone = false, tsWin = 21, swWin = '5', leadSel = null, slWin = 21, brK = 100, brSrc = 'z', bkF = 'all', bkR = 'pm10', bkT = null, bkE = 0; const bkEK = new Set();
+  let hlScope = 'top', patDone = false, tsWin = 21, swWin = '5', leadSel = null, slWin = 21, brK = 100, brSrc = 'z', bkF = 'all', bkR = 'all', bkT = null, bkE = 0; const bkEK = new Set();
   let cyKey = 'qqq';
   let cyTf = 'd';   // khung biểu đồ pha: 'd' ngày, 'w' tuần
   try { if (localStorage.getItem('cytf') === 'w') cyTf = 'w'; } catch (e) { /* bỏ qua */ }
@@ -415,9 +415,10 @@
   // danh sách top 100 và bộ lọc "đang tích lũy"
   const bkD = (r) => (isNum(r.d20) ? r.d20 : r.d21);   // bản dữ liệu cũ chưa có MA20 thì tạm dùng EMA 21
   const bkP = (r) => (r.close / r.bpiv - 1) * 100;
-  const BK_R = { pm10: ['−10% đến +10%', -10, 10], up10: ['0 đến +10%', 0, 10], pm5: ['−5% đến +5%', -5, 5] };
-  const isAcc = (r) => { const d = bkD(r), [, lo, hi] = BK_R[bkR];
-    return r.bw >= 15 && isNum(d) && d >= lo && d <= hi && !(isNum(r.d50) && r.d50 < 0) && !(r.stage >= 3) && r.adr >= 2; };
+  const BK_R = { all: ['Tất cả', -Infinity, Infinity], pm10: ['−10% đến +10%', -10, 10], up10: ['0 đến +10%', 0, 10], pm5: ['−5% đến +5%', -5, 5] };
+  const inR = (r, k) => { const d = bkD(r), [, lo, hi] = BK_R[k]; return k === 'all' || (isNum(d) && d >= lo && d <= hi); };
+  const isAcc = (r) => {
+    return r.bw >= 15 && inR(r, 'pm10') && !(isNum(r.d50) && r.d50 < 0) && !(r.stage >= 3) && r.adr >= 2; };
   const isTight = (r) => isAcc(r) && (r.tight5 || r.vcp);
   // ngành nào chiếm nhiều trong nhóm 100: hôm nay so với 5 và 21 phiên trước
   function drawBkTheme() {
@@ -453,19 +454,19 @@
     // 9 bằng chứng dòng tiền của từng mã (cùng dữ liệu với ô "Dòng tiền có thật sự quay lại mã này?")
     const RM = Object.fromEntries(((S.flow || {}).radar || []).map((x) => [x.t, x])), evOf = (r) => RM[r.t];
     const has = (r, k) => ((evOf(r) || {}).ev || []).some((e) => e.k === k && e.ok);
-    const base = (S.basket || []).filter((r) => !bkT || r.theme === bkT);
+    const base0 = (S.basket || []).filter((r) => !bkT || r.theme === bkT), base = base0.filter((r) => inR(r, bkR));
     const evOk = (r, mn) => (!mn || (evOf(r) || {}).score >= mn) && [...bkEK].every((k) => has(r, k));
     const A = base.filter((r) => evOk(r, bkE)), F = { all: A, acc: A.filter(isAcc), tight: A.filter(isTight) }, rows = F[bkF];
     const seg = (id, list, cur, set) => $(id).replaceChildren(...list.map(([k, tx]) => el('button', { type: 'button', 'aria-pressed': String(k === cur), text: tx, onclick: () => { set(k); drawBasket(); } })));
     seg('#bk-f', [['all', `Tất cả (${A.length})`], ['acc', `Đang tích lũy (${F.acc.length})`], ['tight', `Tích lũy chặt (${F.tight.length})`]], bkF, (k) => { bkF = k; });
-    seg('#bk-r', Object.entries(BK_R).map(([k, v]) => [k, v[0]]), bkR, (k) => { bkR = k; });
+    seg('#bk-r', Object.entries(BK_R).map(([k, v]) => [k, `${v[0]} (${base0.filter((r) => inR(r, k) && evOk(r, bkE)).length})`]), bkR, (k) => { bkR = k === bkR ? 'all' : k; });
     seg('#bk-e', [0, 5, 6, 7, 8].map((m) => [m, `${m ? `Từ ${m}/9` : 'Tất cả'} (${base.filter((r) => evOk(r, m)).length})`]), bkE, (k) => { bkE = k; });
     const EV = (((S.flow || {}).radar || [])[0] || {}).ev || [];
     $('#bk-ek').replaceChildren(...EV.map((e) => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(bkEK.has(e.k)), onclick: () => { if (!bkEK.delete(e.k)) bkEK.add(e.k); drawBasket(); } }, e.label, el('small', { text: String(base.filter((r) => has(r, e.k)).length) }))),
-      ...(bkEK.size || bkE || bkT || bkF !== 'all' ? [el('button', { type: 'button', class: 'btn sm ghost', text: 'Xóa mọi lọc', onclick: () => { bkEK.clear(); bkE = 0; bkT = null; bkF = 'all'; drawBasket(); } })] : []));
+      ...(bkEK.size || bkE || bkT || bkF !== 'all' || bkR !== 'all' ? [el('button', { type: 'button', class: 'btn sm ghost', text: 'Xóa mọi lọc', onclick: () => { bkEK.clear(); bkE = 0; bkT = null; bkF = 'all'; bkR = 'all'; drawBasket(); } })] : []));
     const soon = rows.filter((r) => { const d = earnDays(r); return d !== null && d <= 7; }).map((r) => r.t);
-    $('#bk-count').replaceChildren(...(bkT ? [`Ngành: ${bkT} `, el('button', { type: 'button', class: 'btn sm ghost', text: 'Bỏ lọc ngành', onclick: () => { bkT = null; drawBasket(); } }), ' '] : []), bkF === 'all' && !bkE && !bkEK.size ? '' : `${rows.length} mã đạt điều kiện.` + (soon.length ? ` Sắp báo cáo lợi nhuận trong 7 ngày: ${soon.join(', ')}.` : ''));
-    $('#wl-basket').onclick = () => exportWatchlist(rows.map((r) => r.t), bkF === 'all' && !bkE && !bkEK.size && !bkT ? 'nhom-manh-nhat' : 'top100-da-loc');
+    $('#bk-count').replaceChildren(...(bkT ? [`Ngành: ${bkT} `, el('button', { type: 'button', class: 'btn sm ghost', text: 'Bỏ lọc ngành', onclick: () => { bkT = null; drawBasket(); } }), ' '] : []), bkF === 'all' && bkR === 'all' && !bkE && !bkEK.size ? '' : `${rows.length} mã đạt điều kiện.` + (soon.length ? ` Sắp báo cáo lợi nhuận trong 7 ngày: ${soon.join(', ')}.` : ''));
+    $('#wl-basket').onclick = () => exportWatchlist(rows.map((r) => r.t), bkF === 'all' && bkR === 'all' && !bkE && !bkEK.size && !bkT ? 'nhom-manh-nhat' : 'top100-da-loc');
     table($('#tb-basket'), [
         { k: 't', label: 'Mã', tk: true },
         { k: 'rs_pos', label: 'Hạng', f: (r) => n0(r.rs_pos) },
