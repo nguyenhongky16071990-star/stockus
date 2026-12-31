@@ -1937,6 +1937,12 @@ null,
 140445286,
 "2026-11-03"
 ],
+"AUC": [
+"ATIF Holdings Limited Ordinary Shares",
+"SERVICES-MANAGEMENT CONSULTING SERVICES",
+22128378,
+"2026-12-31"
+],
 "AUGO": [
 "Aura Minerals Inc. Common Shares",
 "",
@@ -2116,6 +2122,12 @@ null,
 "BLANK CHECKS",
 27266667,
 "2026-12-03"
+],
+"AXMVV": [
+"Axiom Solutions International, Inc. Common Stock When Issued",
+"",
+null,
+"2026-12-31"
 ],
 "AXON": [
 "Axon Enterprise, Inc. Common Stock",
@@ -6959,6 +6971,12 @@ null,
 86212138,
 "2026-11-11"
 ],
+"EZGO": [
+"EZGO Technologies Ltd. Ordinary Shares",
+"",
+1768632,
+"2026-12-31"
+],
 "EZPW": [
 "Ezcorp Inc",
 "RETAIL-MISCELLANEOUS RETAIL",
@@ -7390,6 +7408,12 @@ null,
 "PRINTED CIRCUIT BOARDS",
 369460443,
 "2026-10-24"
+],
+"FLEXV": [
+"Flex Ltd. Ex Distribution When Issued Ordinary Shares",
+"PRINTED CIRCUIT BOARDS",
+null,
+"2026-12-31"
 ],
 "FLG": [
 "Flagstar Bank, National Association",
@@ -8452,6 +8476,12 @@ null,
 "PHARMACEUTICAL PREPARATIONS",
 6116390,
 "2026-11-25"
+],
+"GOVX": [
+"GeoVax Labs, Inc. New",
+"PHARMACEUTICAL PREPARATIONS",
+545483,
+"2026-12-31"
 ],
 "GPAT": [
 "GP-Act III Acquisition Corp. Class A Ordinary Share",
@@ -10936,6 +10966,12 @@ null,
 "REAL ESTATE INVESTMENT TRUSTS",
 125992003,
 "2026-11-07"
+],
+"LAES": [
+"SEALSQ Corp Ordinary Shares",
+"",
+226060616,
+"2026-12-31"
 ],
 "LAMR": [
 "Lamar Advertising Co",
@@ -13504,6 +13540,12 @@ null,
 "CRUDE PETROLEUM & NATURAL GAS",
 117291542,
 "2026-11-04"
+],
+"NUCL": [
+"Eagle Nuclear Energy Corp. Common stock",
+"MISCELLANEOUS METAL ORES",
+29683966,
+"2026-12-31"
 ],
 "NUE": [
 "Nucor Corporation",
@@ -17567,6 +17609,12 @@ null,
 13581063709,
 "2026-10-24"
 ],
+"SPEG": [
+"Silver Pegasus Acquisition Corp Class A Ordinary Shares",
+"BLANK CHECKS",
+15333333,
+"2026-12-31"
+],
 "SPFI": [
 "South Plains Financial, Inc. Common Stock",
 "STATE COMMERCIAL BANKS",
@@ -19828,6 +19876,12 @@ null,
 "NATURAL GAS DISTRIBUTION",
 2500092851,
 "2026-10-26"
+],
+"VGAS": [
+"Verde Clean Fuels, Inc. Class A Common Stock",
+"INDUSTRIAL ORGANIC CHEMICALS",
+22049621,
+"2026-12-31"
 ],
 "VGNT": [
 "Versigent PLC",
