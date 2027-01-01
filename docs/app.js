@@ -4,7 +4,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const LW = window.LightweightCharts;
-  const APP_VERSION = '2027.01.02-i'; // phải trùng với APP_VERSION trong pipeline/build.py
+  const APP_VERSION = '2027.01.02-j'; // phải trùng với APP_VERSION trong pipeline/build.py
   const S = { exits: null, groups: null, flow: null, lab: null, cond: null, paper: null, cycle: null, backtest: null, latest: null, history: [], stocks: [], setups: [], extended: [], themes: [], basket: [], industries: [], patterns: null, charts: null };
   const ranges = { up6c: -1, slope: -1, brma: -1 };   // khoảng thời gian của từng biểu đồ
   const built = new Set();    // tab đã vẽ
@@ -484,20 +484,33 @@
     const CF = { all: () => true, bo: (r) => isNum(r.vs) && r.vs >= 0 && r.vs <= 5, near: (r) => isNum(r.d21) && Math.abs(r.d21) <= 2,
       warn: (r) => r.warn.length > 0, ext: (r) => isNum(r.atrx) && r.atrx >= 7, clx: (r) => isNum(r.clx) && r.clx >= 3, stop: (r) => isNum(r.to_stop) && r.to_stop <= 2, earn: (r) => r.earnD !== null && r.earnD <= 7 };
     const segG = (id, list, cur, set) => $(id).replaceChildren(...list.map(([k, tx]) => el('button', { type: 'button', 'aria-pressed': String(k === cur), text: tx, onclick: () => { set(k); drawBasket(); } })));
-    segG('#bk-g', [['all', `Tất cả (${U.length})`], ['top', `Top 100 (${U.filter(GF.top).length})`], ['su', `Có setup (${U.filter(GF.su).length})`], ['wl', `★ Theo dõi (${U.filter(GF.wl).length})`]], bkG, (k) => { bkG = k; });
+    // nút chọn nhiều: bấm để bật/tắt, "Tất cả" bỏ hết lựa chọn
+    const multi = (id, list, set) => $(id).replaceChildren(...list.map(([k, tx]) => el('button', { type: 'button', 'aria-pressed': String(k === 'all' ? !set.size : set.has(k)), text: tx,
+      onclick: () => { if (k === 'all') set.clear(); else if (!set.delete(k)) set.add(k); drawBasket(); } })));
+    multi('#bk-g', [['all', `Tất cả (${U.length})`], ['top', `Top 100 (${U.filter(GF.top).length})`], ['su', `Có setup (${U.filter(GF.su).length})`], ['wl', `★ Theo dõi (${U.filter(GF.wl).length})`]], bkG);
     const sel = $('#bk-su'), names = [...new Set(U.flatMap((r) => r.suList))].sort();
     if (sel && sel.dataset.n !== names.join('|')) { sel.dataset.n = names.join('|'); sel.replaceChildren(el('option', { value: '', text: 'Mọi loại setup' }), ...names.map((n) => el('option', { value: n, text: n }))); sel.value = names.includes(bkSu) ? bkSu : ''; sel.onchange = () => { bkSu = sel.value; drawBasket(); }; }
-    const U1 = U.filter(GF[bkG]).filter((r) => !bkSu || r.suList.includes(bkSu));
-    segG('#bk-c', [['all', 'Tất cả'], ['warn', `Có cảnh báo bán (${U1.filter((r) => r.warn.length).length})`], ['bo', `Vượt điểm mua 0–5% (${U1.filter(CF.bo).length})`], ['near', `Sát EMA 21 (${U1.filter(CF.near).length})`], ['ext', `Quá đà ATR ≥ 7 (${U1.filter(CF.ext).length})`], ['clx', `Cao trào/parabol ≥ 3/6 (${U1.filter(CF.clx).length})`], ['stop', `Gần cắt lỗ (${U1.filter(CF.stop).length})`], ['earn', `KQKD ≤ 7 ngày (${U1.filter(CF.earn).length})`]], bkC, (k) => { bkC = k; });
+    const U1 = U.filter((r) => !bkG.size || [...bkG].some((k) => GF[k](r))).filter((r) => !bkSu || r.suList.includes(bkSu));
+    const passC = (r, extra) => [...bkC, ...(extra ? [extra] : [])].every((k) => CF[k](r));
+    const cc = (k) => U1.filter((r) => passC(r, k)).length;   // số mã nếu bật thêm điều kiện này
+    multi('#bk-c', [['all', 'Tất cả'], ['warn', `Có cảnh báo bán (${cc('warn')})`], ['bo', `Vượt điểm mua 0–5% (${cc('bo')})`], ['near', `Sát EMA 21 (${cc('near')})`], ['ext', `Quá đà ATR ≥ 7 (${cc('ext')})`], ['clx', `Cao trào/parabol ≥ 3/6 (${cc('clx')})`], ['stop', `Gần cắt lỗ (${cc('stop')})`], ['earn', `KQKD ≤ 7 ngày (${cc('earn')})`]], bkC);
     const D = idData;
     if (D) { const jst = new Date(D.generated).toLocaleString('vi-VN', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }), ix = D.index || {};
       $('#ml-badge').textContent = D.status; $('#ml-now').replaceChildren(el('b', { text: `Giá trong phiên, cập nhật ${jst} giờ Nhật. ` }), ['QQQ', 'SPY', 'IWM'].filter((k) => ix[k]).map((k) => `${k} ${spct(ix[k].chg)}`).join(' · ') + '.');
     } else { $('#ml-badge').textContent = 'Giá đóng cửa'; $('#ml-now').textContent = `Giá đóng cửa phiên ${fdate(S.latest.asof)}. Khi workflow "Cập nhật nhanh top 100" chạy trong phiên, bảng tự chuyển sang giá trong phiên.`; }
+    // ô thêm / xóa mã theo dõi
+    const chips = $('#wl-chips');
+    if (chips) chips.replaceChildren(...(myWL.length ? myWL.map((t) => el('button', { type: 'button', class: 'chip', title: 'Bỏ khỏi danh sách theo dõi', onclick: () => wlToggle(t) }, t + ' ×')) : [el('span', { class: 'muted small', text: 'Chưa có mã nào.' })]),
+      ...(myWL.length > 1 ? [el('button', { type: 'button', class: 'btn sm ghost', text: 'Xóa hết', onclick: () => { myWL.slice().forEach((t) => wlToggle(t)); } })] : []));
+    const inp = $('#wl-in');
+    if (inp && !inp.dataset.b) { inp.dataset.b = '1';
+      const add = () => { const ts = inp.value.toUpperCase().split(/[\s,;]+/).map((x) => x.trim()).filter((x) => /^[A-Z0-9.\-]{1,10}$/.test(x)); ts.forEach((t) => { if (!wlHas(t)) wlToggle(t); }); inp.value = ''; };
+      $('#wl-add').addEventListener('click', add); inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }); }
     const owner = location.hostname.endsWith('github.io') ? location.hostname.split('.')[0] : 'nguyenhongky16071990-star';
     const repo = location.hostname.endsWith('github.io') ? (location.pathname.split('/')[1] || 'stockus') : 'stockus';
     $('#wl-gh').href = `https://github.com/${owner}/${repo}/edit/main/pipeline/theo-doi.txt`;
     $('#wl-copy').onclick = async () => { try { await navigator.clipboard.writeText(myWL.join('\n')); $('#wl-msg').textContent = `Đã chép ${myWL.length} mã.`; } catch (e) { $('#wl-msg').textContent = 'Danh sách: ' + myWL.join(' '); } };
-    const base0 = U1.filter(CF[bkC]).filter((r) => !bkT || r.theme === bkT), base = base0.filter((r) => inR(r, bkR));
+    const base0 = U1.filter((r) => passC(r)).filter((r) => !bkT || r.theme === bkT), base = base0.filter((r) => inR(r, bkR));
     const evOk = (r, mn) => (!mn || (evOf(r) || {}).score >= mn) && [...bkEK].every((k) => has(r, k));
     const A = base.filter((r) => evOk(r, bkE)), F = { all: A, acc: A.filter(isAcc), tight: A.filter(isTight) }, rows = F[bkF];
     const seg = (id, list, cur, set) => $(id).replaceChildren(...list.map(([k, tx]) => el('button', { type: 'button', 'aria-pressed': String(k === cur), text: tx, onclick: () => { set(k); drawBasket(); } })));
@@ -506,9 +519,9 @@
     seg('#bk-e', [0, 5, 6, 7, 8].map((m) => [m, `${m ? `Từ ${m}/9` : 'Tất cả'} (${base.filter((r) => evOk(r, m)).length})`]), bkE, (k) => { bkE = k; });
     const EV = (((S.flow || {}).radar || [])[0] || {}).ev || [];
     $('#bk-ek').replaceChildren(...EV.map((e) => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(bkEK.has(e.k)), onclick: () => { if (!bkEK.delete(e.k)) bkEK.add(e.k); drawBasket(); } }, e.label, el('small', { text: String(base.filter((r) => has(r, e.k)).length) }))),
-      ...(bkEK.size || bkE || bkT || bkF !== 'all' || bkR !== 'all' || bkG !== 'all' || bkC !== 'all' || bkSu ? [el('button', { type: 'button', class: 'btn sm ghost', text: 'Xóa mọi lọc', onclick: () => { bkEK.clear(); bkE = 0; bkT = null; bkF = 'all'; bkR = 'all'; bkG = 'all'; bkC = 'all'; bkSu = ''; const sl = $('#bk-su'); if (sl) sl.value = ''; drawBasket(); } })] : []));
+      ...(bkEK.size || bkE || bkT || bkF !== 'all' || bkR !== 'all' || bkG.size || bkC.size || bkSu ? [el('button', { type: 'button', class: 'btn sm ghost', text: 'Xóa mọi lọc', onclick: () => { bkEK.clear(); bkE = 0; bkT = null; bkF = 'all'; bkR = 'all'; bkG.clear(); bkC.clear(); bkSu = ''; const sl = $('#bk-su'); if (sl) sl.value = ''; drawBasket(); } })] : []));
     const soon = rows.filter((r) => { const d = earnDays(r); return d !== null && d <= 7; }).map((r) => r.t);
-    $('#bk-count').replaceChildren(...(bkT ? [`Ngành: ${bkT} `, el('button', { type: 'button', class: 'btn sm ghost', text: 'Bỏ lọc ngành', onclick: () => { bkT = null; drawBasket(); } }), ' '] : []), bkF === 'all' && bkR === 'all' && !bkE && !bkEK.size && bkG === 'all' && bkC === 'all' && !bkSu ? `${rows.length} mã.` : `${rows.length} mã đạt điều kiện.` + (soon.length ? ` Sắp báo cáo lợi nhuận trong 7 ngày: ${soon.join(', ')}.` : ''));
+    $('#bk-count').replaceChildren(...(bkT ? [`Ngành: ${bkT} `, el('button', { type: 'button', class: 'btn sm ghost', text: 'Bỏ lọc ngành', onclick: () => { bkT = null; drawBasket(); } }), ' '] : []), bkF === 'all' && bkR === 'all' && !bkE && !bkEK.size && !bkG.size && !bkC.size && !bkSu ? `${rows.length} mã.` : `${rows.length} mã đạt điều kiện.` + (soon.length ? ` Sắp báo cáo lợi nhuận trong 7 ngày: ${soon.join(', ')}.` : ''));
     $('#wl-basket').onclick = () => exportWatchlist(rows.map((r) => r.t), bkF === 'all' && bkR === 'all' && !bkE && !bkEK.size && !bkT ? 'nhom-manh-nhat' : 'top100-da-loc');
     table($('#tb-basket'), [
         { k: 'wl', label: '', f: (r) => wlBtn(r.t), sv: (r) => (r.wl ? 1 : 0) },
@@ -1112,7 +1125,8 @@
     b.addEventListener('click', (e) => { e.stopPropagation(); wlToggle(t); }); return b; };
   function setModalWL(t) { const b = $('#m-wl'); if (!b) return; b.dataset.t = t; b.textContent = wlHas(t) ? '★ Đang theo dõi' : '＋ Theo dõi'; b.onclick = () => wlToggle(t); }
   // ---- giá trong phiên (intraday.json do workflow "Cập nhật nhanh top 100" ghi), dùng trong danh sách mã
-  let idData = null, bkG = 'all', bkC = 'all', bkSu = '';
+  let idData = null, bkSu = '';
+  const bkG = new Set(), bkC = new Set();   // nhóm: chọn nhiều = gộp (hoặc); điều kiện: chọn nhiều = phải đạt tất cả
   async function loadIntraday() {
     let D = null;
     try { const r = await fetch(`data/intraday.json?t=${Date.now()}`, { cache: 'no-store' }); if (r.ok) D = await r.json(); } catch (e) { D = null; }
