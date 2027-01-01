@@ -1,0 +1,67 @@
+name: Cập nhật nhanh top 100 (trong phiên)
+
+on:
+  schedule:
+    # mỗi giờ từ 13:40 tới 20:40 giờ UTC thứ Hai–thứ Sáu (khoảng 22:40–5:40 giờ Tokyo), phủ cả giờ mùa hè và mùa đông của Mỹ
+    - cron: "40 13-20 * * 1-5"
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pipeline/requirements.txt
+
+      - name: Cài thư viện
+        run: pip install -r pipeline/requirements.txt
+
+      # dữ liệu trang của lần chạy đầy đủ gần nhất (do workflow "Cập nhật hằng ngày" lưu lại)
+      - name: Khôi phục dữ liệu trang
+        id: site
+        uses: actions/cache/restore@v4
+        with:
+          path: docs/data
+          key: site-${{ github.run_id }}
+          restore-keys: site-
+
+      - name: Kiểm tra dữ liệu trang
+        run: |
+          if [ ! -f docs/data/stocks.json ]; then
+            echo "Chưa có dữ liệu của lần chạy đầy đủ. Hãy chạy workflow 'Cập nhật hằng ngày' một lần trước." >&2
+            exit 1
+          fi
+
+      - name: Tải giá top 100 và tính toán
+        run: python pipeline/intraday.py
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -63,6 +63,13 @@ jobs:
           git commit -m "Dữ liệu ngày $(date -u +%F)" || echo "Không có thay đổi"
           git push || echo "Không đẩy được kho dữ liệu (không ảnh hưởng trang web)"
 
+      # lưu dữ liệu trang để workflow "Cập nhật nhanh top 100" dùng lại trong phiên hôm sau
+      - name: Lưu dữ liệu trang
+        uses: actions/cache/save@v4
+        with:
+          path: docs/data
+          key: site-${{ github.run_id }}
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
