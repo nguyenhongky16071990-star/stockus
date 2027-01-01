@@ -46,12 +46,18 @@
   <!-- TỔNG QUAN -->
   <section id="tab-overview" class="tab" role="tabpanel">
     <button type="button" class="banner fl-banner" id="flow-banner" hidden></button>
-    <article class="card" id="id-card" hidden>
-      <div class="card-top"><h3>Trong phiên: top 100, mã có setup và mã theo dõi</h3><span class="dc-badge" id="id-badge"></span></div>
-      <p class="note" id="id-now"></p>
-      <div class="tools"><div class="seg" role="group" aria-label="Lọc" id="id-f"></div><span class="muted small" id="id-count"></span></div>
-      <div class="tbl"><table id="tb-id"></table></div>
-      <p class="note">Giá trong phiên, chưa đóng cửa (Yahoo, có thể trễ vài phút). Danh sách mã: top 100 và các mã có setup của lần chạy đầy đủ gần nhất, cộng các mã bạn ghi trong tệp <code>pipeline/theo-doi.txt</code> trên GitHub (sửa tệp đó để thêm/bớt). "So với điểm mua" và "Cách cắt lỗ" của mã có setup lấy đúng điểm mua và điểm cắt lỗ của setup. <b>Bội số ATR</b> = % cách MA 50 chia cho ATR% (biên độ dao động 14 phiên, kiểu Martin Luk / Jeff Sun): từ 5 tô vàng, từ 7 tô đỏ là đang quá đà; ngưỡng này do họ nêu, chưa được kiểm chứng trên dữ liệu của trang. <b>KL dự kiến</b>: khối lượng hôm nay quy ra cả phiên, chia trung bình 50 phiên.</p>
+    <article class="card" id="ml-card">
+      <div class="card-top"><h3>Danh sách mã: top <span class="bk-n">100</span>, setup hôm nay và ★ theo dõi</h3><span class="dc-badge" id="ml-badge"></span><button type="button" class="btn sm ghost" id="wl-basket" title="Tải file .txt rồi nhập vào TradingView: Watchlist → Import list">Xuất watchlist TradingView</button></div>
+      <p class="note" id="ml-now"></p>
+      <div class="tools"><span class="muted small">Nhóm:</span><div class="seg" role="group" aria-label="Nhóm" id="bk-g"></div><select id="bk-su" aria-label="Loại setup"></select></div>
+      <div class="tools"><span class="muted small">Giá hôm nay:</span><div class="seg" role="group" aria-label="Điều kiện giá" id="bk-c"></div></div>
+      <details class="dc-more"><summary>Giải thích các bộ lọc</summary><p class="note"><b>Nhóm</b>: Top 100 (100 mã mạnh nhất của lần chạy cuối ngày), Có setup (mã có setup mua hôm nay, kèm điểm mua và cắt lỗ của setup), ★ Theo dõi (mã bạn bấm ＋; lưu trong trình duyệt này). <b>Giá hôm nay</b>: khi có cập nhật trong phiên (Yahoo, trễ vài phút) thì giá, % hôm nay, so với điểm mua, cách cắt lỗ và bội số ATR là số trong phiên; ngoài giờ là số đóng cửa gần nhất. <b>Bội số ATR</b> = % cách MA 50 chia ATR% (kiểu Martin Luk / Jeff Sun): từ 5 tô vàng, từ 7 tô đỏ là quá đà; ngưỡng do họ nêu, chưa kiểm chứng; khi chưa có giá trong phiên, ATR% tạm dùng ADR 20 phiên. <b>Đang tích lũy</b>: có nền đi ngang từ 15 phiên, giá cách MA20 không quá 10% (cả trên lẫn dưới), trên EMA 50, không ở giai đoạn 3–4 và ADR từ 2% (loại mã gần như đứng yên, thường là đang bị mua lại). <b>Tích lũy chặt</b>: thêm điều kiện biên độ co hẹp (5 phiên chặt hoặc VCP). <b>Cách MA20</b> lọc riêng cả danh sách: để “Tất cả” là không giới hạn; bấm lại nút đang chọn để bỏ chọn. Đây là danh sách để xem biểu đồ, chưa phải tín hiệu mua.</p></details>
+      <div class="tools"><span class="muted small">Lọc:</span><div class="seg" role="group" aria-label="Lọc danh sách" id="bk-f"></div><span class="muted small">Cách MA20:</span><div class="seg" role="group" aria-label="Khoảng cách tới MA20" id="bk-r"></div></div>
+      <div class="tools"><span class="muted small">Bằng chứng dòng tiền:</span><div class="seg" role="group" aria-label="Số bằng chứng tối thiểu" id="bk-e"></div></div>
+      <div class="tools"><span class="muted small">Bắt buộc phải có:</span><div class="chips" role="group" aria-label="Bằng chứng bắt buộc" id="bk-ek"></div></div>
+      <p class="dc-main" id="bk-count"></p>
+      <div class="tbl tall"><table id="tb-basket"></table></div>
+      <div class="tools"><button type="button" class="btn sm ghost" id="wl-copy">Chép danh sách ★ theo dõi</button><a class="btn sm ghost" id="wl-gh" target="_blank" rel="noopener">Mở tệp theo dõi trên GitHub</a><span class="muted small" id="wl-msg"></span></div>
     </article>
     <article class="card dc-card" id="dc-card" hidden>
       <div class="card-top"><h3>Hôm nay nên làm gì?</h3><span class="dc-badge" id="dc-badge"></span></div>
@@ -186,11 +192,13 @@
       <div class="seg" role="group" aria-label="Biểu đồ"><button type="button" id="gr-v-rsl" aria-pressed="true">Đường RS</button><button type="button" id="gr-v-sc" aria-pressed="false">Điểm theo thời gian</button></div>
       <div class="chart tall-ch" id="ch-gr"></div>
     </article>
+    <div hidden><!-- kiểm chứng điểm ngành: không dự báo được (tương quan -0,03), ẩn theo yêu cầu 01/2027 -->
     <article class="card">
       <h3>Kiểm chứng: điểm cao có dự báo ngành tăng hơn SPY không?</h3>
       <p class="note" id="gr-val-note"></p>
       <div class="grid2"><div class="tbl"><table id="tb-gr-val"></table></div><div class="tbl"><table id="tb-gr-val2"></table></div></div>
     </article>
+    </div>
     <article class="card">
       <h3>Xếp hạng ngành</h3>
       <p class="note">Xếp theo trung vị sức mạnh giá của các mã trong ngành (ngành có từ 3 mã). Hạng 1 là mạnh nhất. Các cột lợi nhuận là trung vị các mã (không bị 1 mã tăng quá mạnh kéo lệch); "% mã tăng" là tỷ lệ mã có lãi trong 1 tháng — cao là sức mạnh lan rộng.</p>
@@ -463,15 +471,6 @@
       <p class="dc-main" id="bkth-now"></p>
       <div class="tbl"><table id="tb-bkth"></table></div>
     </article>
-    <article class="card">
-      <div class="card-top"><h3>Danh sách <span class="bk-n">100</span> mã mạnh nhất hôm nay</h3><button type="button" class="btn sm ghost" id="wl-basket" title="Tải file .txt rồi nhập vào TradingView: Watchlist → Import list">Xuất watchlist TradingView</button></div>
-      <p class="note"><b>Đang tích lũy</b>: có nền đi ngang từ 15 phiên, giá cách MA20 không quá 10% (cả trên lẫn dưới), trên EMA 50, không ở giai đoạn 3–4 và ADR từ 2% (loại mã gần như đứng yên, thường là đang bị mua lại). <b>Tích lũy chặt</b>: thêm điều kiện biên độ co hẹp (5 phiên chặt hoặc VCP). <b>Cách MA20</b> lọc riêng cả danh sách: để “Tất cả” là không giới hạn; bấm lại nút đang chọn để bỏ chọn. Đây là danh sách để xem biểu đồ, chưa phải tín hiệu mua.</p>
-      <div class="tools"><span class="muted small">Lọc:</span><div class="seg" role="group" aria-label="Lọc danh sách" id="bk-f"></div><span class="muted small">Cách MA20:</span><div class="seg" role="group" aria-label="Khoảng cách tới MA20" id="bk-r"></div></div>
-      <div class="tools"><span class="muted small">Bằng chứng dòng tiền:</span><div class="seg" role="group" aria-label="Số bằng chứng tối thiểu" id="bk-e"></div></div>
-      <div class="tools"><span class="muted small">Bắt buộc phải có:</span><div class="chips" role="group" aria-label="Bằng chứng bắt buộc" id="bk-ek"></div></div>
-      <p class="dc-main" id="bk-count"></p>
-      <div class="tbl"><table id="tb-basket"></table></div>
-    </article>
   </section>
 
   <!-- KIỂM CHỨNG -->
@@ -732,7 +731,7 @@
 <div class="modal" id="modal" hidden>
   <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="m-title">
     <div class="m-nav" id="m-nav" hidden><button type="button" class="tkn" id="m-prev" aria-label="Mã trước">‹</button><div class="m-strip" id="m-strip" role="group" aria-label="Các mã trong danh sách"></div><button type="button" class="tkn" id="m-next" aria-label="Mã sau">›</button><span class="m-pos" id="m-pos"></span></div>
-    <div class="modal-head"><h3 id="m-title">—</h3><button type="button" class="x" id="m-close" aria-label="Đóng">×</button></div>
+    <div class="modal-head"><h3 id="m-title">—</h3><button type="button" class="btn sm ghost" id="m-wl"></button><button type="button" class="x" id="m-close" aria-label="Đóng">×</button></div>
     <div class="m-meta" id="m-meta"></div>
     <div class="m-legend"><span><i style="background:var(--c1)"></i>EMA 9</span><span><i style="background:var(--c2)"></i>EMA 21</span><span><i style="background:var(--c3)"></i>EMA 50</span><span><i style="background:var(--c4)"></i>AVWAP từ đáy</span><span><i style="background:var(--c5)"></i>AVWAP từ gap</span></div>
     <div class="chart big" id="ch-modal"></div>

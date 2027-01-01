@@ -354,3 +354,7 @@ body.fs-open{overflow:hidden}
 .tkb[aria-pressed=true]{background:var(--accent);color:var(--panel)}
 .tkn{font-size:1.3rem;line-height:1;padding:4px 10px}
 .m-pos{font-size:.78rem;color:var(--muted);font-family:var(--mono);flex:none}
+
+.wl-btn{font:inherit;font-size:15px;line-height:1;min-width:32px;min-height:32px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--muted);cursor:pointer}
+.wl-btn[aria-pressed=true]{color:var(--warn);border-color:var(--warn)}
+#m-wl{margin-left:auto;margin-right:8px}
