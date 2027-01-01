@@ -25,7 +25,6 @@
     <nav class="groups" aria-label="Nhóm trang">
       <button type="button" data-g="mkt" aria-pressed="true">Thị trường</button>
       <button type="button" data-g="stk" aria-pressed="false">Ngành &amp; cổ phiếu</button>
-      <button type="button" data-g="test" aria-pressed="false">Kiểm chứng</button>
       <button type="button" data-g="me" aria-pressed="false">Nhật ký &amp; hướng dẫn</button>
     </nav>
     <nav class="tabs" role="tablist" aria-label="Các trang">
@@ -34,8 +33,6 @@
       <button role="tab" data-g="mkt" data-tab="cycle">Chu kỳ &amp; Top 100</button>
       <button role="tab" data-g="stk" data-tab="leaders">Ngành</button>
       <button role="tab" data-g="stk" data-tab="setups">Mã hôm nay</button>
-      <button role="tab" data-g="test" data-tab="lab">Hiệu quả setup</button>
-      <button role="tab" data-g="test" data-tab="backtest">Kiểm chứng huyền thoại</button>
       <button role="tab" data-g="me" data-tab="journal">Nhật ký</button>
       <button role="tab" data-g="me" data-tab="guide">Hướng dẫn</button>
     </nav>
@@ -49,6 +46,13 @@
   <!-- TỔNG QUAN -->
   <section id="tab-overview" class="tab" role="tabpanel">
     <button type="button" class="banner fl-banner" id="flow-banner" hidden></button>
+    <article class="card" id="id-card" hidden>
+      <div class="card-top"><h3>Trong phiên: top 100, mã có setup và mã theo dõi</h3><span class="dc-badge" id="id-badge"></span></div>
+      <p class="note" id="id-now"></p>
+      <div class="tools"><div class="seg" role="group" aria-label="Lọc" id="id-f"></div><span class="muted small" id="id-count"></span></div>
+      <div class="tbl"><table id="tb-id"></table></div>
+      <p class="note">Giá trong phiên, chưa đóng cửa (Yahoo, có thể trễ vài phút). Danh sách mã: top 100 và các mã có setup của lần chạy đầy đủ gần nhất, cộng các mã bạn ghi trong tệp <code>pipeline/theo-doi.txt</code> trên GitHub (sửa tệp đó để thêm/bớt). "So với điểm mua" và "Cách cắt lỗ" của mã có setup lấy đúng điểm mua và điểm cắt lỗ của setup. <b>Bội số ATR</b> = % cách MA 50 chia cho ATR% (biên độ dao động 14 phiên, kiểu Martin Luk / Jeff Sun): từ 5 tô vàng, từ 7 tô đỏ là đang quá đà; ngưỡng này do họ nêu, chưa được kiểm chứng trên dữ liệu của trang. <b>KL dự kiến</b>: khối lượng hôm nay quy ra cả phiên, chia trung bình 50 phiên.</p>
+    </article>
     <article class="card dc-card" id="dc-card" hidden>
       <div class="card-top"><h3>Hôm nay nên làm gì?</h3><span class="dc-badge" id="dc-badge"></span></div>
       <p class="dc-main" id="dc-main"></p>
@@ -84,6 +88,11 @@
       <h4 class="sub-h">Các tín hiệu gần nhất</h4>
       <div class="tbl"><table id="tb-smi-sig"></table></div>
       <p class="note" id="smi-src"></p>
+    </article>
+    <article class="card">
+      <div class="card-top"><h3>Breakout hay mua điều chỉnh?</h3><select id="sel-pat" aria-label="Thêm một mẫu hình vào biểu đồ"><option value="">Thêm một mẫu hình…</option></select></div>
+      <p class="note">% tín hiệu có lãi sau 5 phiên (cửa sổ 20 phiên). Đường trên 50% là kiểu mua đó đang hiệu quả.</p>
+      <div class="range" data-chart="pat"></div><div class="chart" id="ch-pat"></div>
     </article>
     <div class="hero">
       <div class="gauge-card" id="gauge-card">
@@ -311,6 +320,7 @@
 
   <!-- HIỆU QUẢ SETUP -->
   <section id="tab-lab" class="tab" role="tabpanel" hidden>
+    <div hidden><!-- các phần cũ của tab Kiểm chứng, ẩn theo yêu cầu 01/2027; để lại để JS không lỗi, có thể hiện lại -->
     <div class="intro">
       <h2>Setup nào thật sự có lợi thế, trong điều kiện nào?</h2>
       <p>Mỗi mẫu hình được định nghĩa bằng quy tắc định lượng cố định (đặt trước, không chỉnh theo kết quả). Với mỗi tín hiệu trong quá khứ, app mô phỏng lệnh thật: chờ giá vượt pivot mới mua, stop ở mức vô hiệu hóa, chốt 1/3 khi lãi +20% (rồi dời stop về hòa vốn), 1/3 khi lãi +40%, phần còn lại bán khi đóng cửa dưới MA 50 (tối đa 120 phiên). Đây là cách bán cho kết quả tốt nhất trong bảng "Chốt lãi thế nào"; lệnh chưa kết thúc được tính theo giá hiện tại. Chỉ setup có kỳ vọng dương cả toàn kỳ lẫn ngoài mẫu (hoặc dương trong đúng giai đoạn dòng tiền hiện tại) mới được đưa vào kế hoạch hôm nay. Kết quả tính theo R sau trượt giá, chia theo điều kiện tại lúc vào lệnh, và tách trong mẫu / ngoài mẫu theo thời gian.</p>
@@ -368,11 +378,7 @@
       <p class="note">Mọi mã (RS ≥ 70, đủ thanh khoản) vừa xuất hiện một mẫu hình mua, đo kết quả sau 1, 3, 5 phiên và 1 tháng tính từ giá đóng cửa ngày tín hiệu, trong 20 phiên gần nhất; stop là đáy ngày tín hiệu. Mỗi ô: % tín hiệu có lãi và lãi trung bình. "Thường" là % có lãi sau 5 phiên tính trên 120 phiên, để so hiện tại tốt hơn hay kém hơn bình thường.</p>
       <div class="tbl"><table id="tb-pat"></table></div>
     </article>
-    <article class="card">
-      <div class="card-top"><h3>Breakout hay mua điều chỉnh?</h3><select id="sel-pat" aria-label="Thêm một mẫu hình vào biểu đồ"><option value="">Thêm một mẫu hình…</option></select></div>
-      <p class="note">% tín hiệu có lãi sau 5 phiên (cửa sổ 20 phiên). Đường trên 50% là kiểu mua đó đang hiệu quả.</p>
-      <div class="range" data-chart="pat"></div><div class="chart" id="ch-pat"></div>
-    </article>
+    </div>
   </section>
 
   <!-- CHU KỲ -->
@@ -413,6 +419,7 @@
       <div class="tbl"><table id="tb-brma"></table></div>
       <p class="note" id="brma-note"></p>
     </article>
+    <div hidden><!-- độ dốc top 30: kiểm chứng 01/2027 chậm hơn tín hiệu đường MA, ẩn theo quy tắc -->
     <article class="card" id="slope-card">
       <h3>Độ dốc của nhóm dẫn đầu (top 30) so với QQQ</h3>
       <p class="note">Đo xu hướng "tăng dài" bằng ĐỘ DỐC: kẻ đường thẳng khớp nhất qua 1 tháng (21 phiên) hoặc 1 quý (63 phiên) gần nhất, quy ra % mỗi tháng. Khác tốc độ 5 phiên (đổi chiều ~50 lần/năm), độ dốc chỉ đổi khi xu hướng thật sự đổi. <b style="color:var(--good)">Nền xanh</b>: top 30 đang đi lên VÀ dốc hơn QQQ (nhóm dẫn đầu kéo thị trường). Đường đậm: chỉ số top 30; đường xám: QQQ (cùng đặt bằng 100); đường gạch: đường xu hướng của khung đang chọn tại hôm nay.</p>
@@ -423,6 +430,7 @@
       <div class="tbl"><table id="tb-slope"></table></div>
       <p class="note" id="slope-note"></p>
     </article>
+    </div>
     <article class="card">
       <h3>Top 100 và QQQ chồng lên nhau</h3>
       <p class="note">Hai đường đặt bằng 100 ở đầu khoảng đang xem: <b>nhóm top 100</b> (đường đậm) và <b>QQQ</b> (đường xám). Cột: top 100 hơn (xanh) hay kém (đỏ) QQQ bao nhiêu % trong 5 hoặc 21 phiên (chọn bên dưới). Có thể xem khung 5 ngày, 1 tháng.</p>

@@ -4,7 +4,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const LW = window.LightweightCharts;
-  const APP_VERSION = '2026.12.28-a'; // phải trùng với APP_VERSION trong pipeline/build.py
+  const APP_VERSION = '2027.01.02-d'; // phải trùng với APP_VERSION trong pipeline/build.py
   const S = { exits: null, groups: null, flow: null, lab: null, cond: null, paper: null, cycle: null, backtest: null, latest: null, history: [], stocks: [], setups: [], extended: [], themes: [], basket: [], industries: [], patterns: null, charts: null };
   const ranges = { up6c: -1, slope: -1, brma: -1 };   // khoảng thời gian của từng biểu đồ
   const built = new Set();    // tab đã vẽ
@@ -1040,6 +1040,42 @@
     requestAnimationFrame(f); setTimeout(f, 300); setTimeout(f, 1200);
   }
   window.addEventListener('error', (e) => { if (/Object is disposed/.test(e.message || '')) e.preventDefault(); });
+
+  // ---- Top 100 trong phiên (tệp intraday.json do workflow "Cập nhật nhanh top 100" ghi)
+  let idF = 'all';
+  async function drawIntraday() {
+    let D = null;
+    try { const r = await fetch(`data/intraday.json?t=${Date.now()}`, { cache: 'no-store' }); if (r.ok) D = await r.json(); } catch (e) { D = null; }
+    const card = $('#id-card'); if (!card) return;
+    // chỉ hiện khi giá trong phiên mới hơn lần chạy đầy đủ
+    if (!D || !D.rows || !D.rows.length || !D.bar || (S.latest.asof && D.bar <= S.latest.asof)) { card.hidden = true; return; }
+    card.hidden = false;
+    const t = new Date(D.generated), jst = t.toLocaleString('vi-VN', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+    $('#id-badge').textContent = D.status; $('#id-badge').className = 'dc-badge';
+    const ix = D.index || {}, iq = (k) => (ix[k] ? `${k} ${spct(ix[k].chg)}` : null);
+    $('#id-now').replaceChildren(el('b', { text: `Cập nhật ${jst} giờ Nhật (${D.ny_time} New York). ` }), [iq('QQQ'), iq('SPY'), iq('IWM')].filter(Boolean).join(' · ') + '.');
+    const F = [['all', 'Tất cả'], ['top', 'Top 100'], ['su', 'Có setup'], ['wl', 'Theo dõi'], ['bo', 'Đang vượt điểm mua'], ['near', 'Sát EMA 21 (±2%)'], ['ext', 'Quá đà (ATR ≥ 7)']];
+    const box = $('#id-f');
+    if (!box.children.length) box.replaceChildren(...F.map(([k, tx]) => { const b = el('button', { type: 'button', 'aria-pressed': String(k === idF), text: tx });
+      b.addEventListener('click', () => { idF = k; $$('#id-f button').forEach((x) => x.setAttribute('aria-pressed', String(x === b))); drawIntraday(); }); return b; }));
+    const inG = (r, g) => (r.g || ['Top 100']).includes(g);
+    const ok = { all: () => true, top: (r) => inG(r, 'Top 100'), su: (r) => inG(r, 'Setup'), wl: (r) => inG(r, 'Theo dõi'), bo: (r) => isNum(r.vs_piv) && r.vs_piv >= 0 && r.vs_piv <= 5, near: (r) => isNum(r.d21) && Math.abs(r.d21) <= 2, ext: (r) => isNum(r.atrx) && r.atrx >= 7 }[idF];
+    const rows = D.rows.filter(ok);
+    $('#id-count').textContent = `${rows.length}/${D.rows.length} mã`;
+    table($('#tb-id'), [
+      { k: 't', label: 'Mã', l: true },
+      { k: 'g', label: 'Nhóm', l: true, f: (r) => (r.g || ['Top 100']).join(', ') + (r.setup ? ` (${r.setup})` : ''), sv: (r) => (r.g || []).join() },
+      { k: 'px', label: 'Giá', f: (r) => n2(r.px) },
+      { k: 'chg', label: 'Hôm nay', f: (r) => spct(r.chg), c: (r) => cls(r.chg) },
+      { k: 'vs_piv', label: 'So với điểm mua', f: (r) => spct(r.vs_piv), c: (r) => (isNum(r.vs_piv) && r.vs_piv >= 0 && r.vs_piv <= 5 ? 'up' : '') },
+      { k: 'to_stop', label: 'Cách cắt lỗ', f: (r) => spct(r.to_stop), c: (r) => (isNum(r.to_stop) && r.to_stop <= 1 ? 'dn' : '') },
+      { k: 'd21', label: 'Cách EMA 21', f: (r) => spct(r.d21) },
+      { k: 'd50', label: 'Cách MA 50', f: (r) => spct(r.d50) },
+      { k: 'atrx', label: 'Bội số ATR', f: (r) => (isNum(r.atrx) ? n1(r.atrx) : '—'), c: (r) => (r.atrx >= 7 ? 'dn' : r.atrx >= 5 ? 'wa' : '') },
+      { k: 'vol', label: 'KL dự kiến', f: (r) => (isNum(r.vol) ? n1(r.vol) + '×' : '—'), c: (r) => (r.vol >= 1.5 ? 'up' : '') },
+      { k: 'rs', label: 'RS', f: (r) => n0(r.rs) },
+    ], rows, { sort: 'chg', onRow: (r) => openChart(r.t), empty: 'Không có mã nào.' });
+  }
   function drawHistChart(key) {
     const box = $('#ch-' + key);
     if (!box || box.closest('.tab').hidden) return;
@@ -1176,7 +1212,9 @@
       const ng = ck.filter((c) => c.state === 'good').length;
       $('#ck-sum').textContent = `${ng}/${ck.length} thuận lợi`;
       $('#ck-sum').className = 'ck-sum ' + (ng >= 6 ? 'up' : ng >= 4 ? 'wa' : 'dn');
-      drawHistChart('qqq'); drawSmi(); drawDecision();
+      drawHistChart('qqq'); drawSmi(); drawDecision(); drawIntraday();
+      // biểu đồ "Breakout hay mua điều chỉnh?" đã chuyển lên trang Tổng quan
+      try { BUILD.patterns(); } catch (e) { console.error(e); }
     },
     basket() {
       const B = S.latest.basket;
