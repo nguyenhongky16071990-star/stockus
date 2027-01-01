@@ -28,7 +28,7 @@ DATA = ROOT / "docs" / "data"
 CONFIG = json.loads((ROOT / "pipeline" / "config.json").read_text(encoding="utf-8"))
 INDEXES = ["QQQ", "SPY", "IWM", "SMH", "IGV"]
 FIELDS = ["Open", "High", "Low", "Close", "Volume"]
-APP_VERSION = "2027.01.02-g"  # phải trùng với APP_VERSION trong docs/app.js
+APP_VERSION = "2027.01.02-i"  # phải trùng với APP_VERSION trong docs/app.js
 
 
 # ---------------------------------------------------------------- tải dữ liệu
@@ -862,6 +862,12 @@ def compute(raw: dict[str, pd.DataFrame], universe: pd.DataFrame, light: bool = 
     tight0 = (((H - L) / C * 100).rolling(5).mean() < 0.7 * adr).iloc[t0]
     d20_0 = ((C / C.rolling(20, min_periods=20).mean() - 1) * 100).iloc[t0]          # % so với MA20 của chính mã
     vdry0 = (V.rolling(10, min_periods=8).mean() / v50.replace(0, np.nan)).iloc[t0]   # khối lượng 10 phiên so với 50 phiên (dưới 1 = cạn dần)
+    try:
+        import climax as _clx
+        CLX = _clx.frames(H, L, C, V)          # dấu hiệu tăng cao trào / parabol (chưa kiểm chứng)
+    except Exception as e:
+        print("Dấu hiệu cao trào lỗi:", e, file=sys.stderr)
+        CLX = None
     stk = []
     for t in stocks:
         if not valid[t].iloc[t0]:
@@ -870,6 +876,7 @@ def compute(raw: dict[str, pd.DataFrame], universe: pd.DataFrame, light: bool = 
             "bw": int(bl0[t]) if pd.notna(bl0[t]) else 0, "bpiv": r1(bp0[t], 2), "bdep": r1(bd0[t]), "vcp": bool(vc0[t]),
             "qb": bool(qb0[t]), "qpiv": r1(qp0[t], 2), "tight5": bool(tight0[t]),
             "d20": r1(d20_0[t]), "vdry": r1(vdry0[t], 2),
+            **(_clx.snapshot(CLX, t, t0) if CLX is not None else {}),
             "x150": r1((C[t].iloc[t0] / s150[t].iloc[t0] - 1) * 100) if pd.notna(s150[t].iloc[t0]) and s150[t].iloc[t0] else None,
             "t": t, "name": names.get(t) or None, "theme": theme.get(t, "Khác"), "close": r1(C[t].iloc[t0], 2),
             "chg": r1(ret[1][t].iloc[t0] * 100), "r5": r1(ret[5][t].iloc[t0] * 100),

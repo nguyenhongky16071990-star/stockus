@@ -13,6 +13,9 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import climax as _clx  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "docs" / "data"
 NY = ZoneInfo("America/New_York")
@@ -114,7 +117,14 @@ def main():
         g = su.get(t, {})
         piv = g.get("entry") or s.get("piv")        # mã có setup: điểm mua của setup; còn lại: đỉnh nền gần nhất
         stop = g.get("stop")
+        try:
+            one = lambda x: x.to_frame("x")
+            F = _clx.frames(one(h), one(l), one(c), one(v))
+            cx = _clx.snapshot(F, "x")
+        except Exception:
+            cx = {}
         rows.append({
+            **cx,
             "t": t, "g": groups[t], "name": s.get("name"), "ind": s.get("ind"), "rs": s.get("rs"),
             "setup": ", ".join(g.get("setups") or []) or None, "stop": stop,
             "to_stop": _r((px / stop - 1) * 100) if stop else None,
