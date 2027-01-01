@@ -4,7 +4,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const LW = window.LightweightCharts;
-  const APP_VERSION = '2027.01.02-g'; // phải trùng với APP_VERSION trong pipeline/build.py
+  const APP_VERSION = '2027.01.02-i'; // phải trùng với APP_VERSION trong pipeline/build.py
   const S = { exits: null, groups: null, flow: null, lab: null, cond: null, paper: null, cycle: null, backtest: null, latest: null, history: [], stocks: [], setups: [], extended: [], themes: [], basket: [], industries: [], patterns: null, charts: null };
   const ranges = { up6c: -1, slope: -1, brma: -1 };   // khoảng thời gian của từng biểu đồ
   const built = new Set();    // tab đã vẽ
@@ -464,17 +464,31 @@
       const px = i ? i.px : r.close, piv = u ? u.entry : r.piv, stop = u ? u.stop : null, d50 = i ? i.d50 : r.d50, atr = i ? i.atr : r.adr;
       return Object.assign(r, { inTop: !!BK[t], su: !!u, wl: wlHas(t), suList: u ? u.setups : (r.setups || []), live: !!i, px, ichg: i ? i.chg : r.chg,
         vs: isNum(px) && piv ? (px / piv - 1) * 100 : null, to_stop: isNum(px) && stop ? (px / stop - 1) * 100 : null,
-        atrx: isNum(d50) && atr ? d50 / atr : null, ivol: i ? i.vol : null, d21: i && isNum(i.d21) ? i.d21 : r.d21, earnD: earnDays(r), name: r.name || (i || {}).name });
+        atrx: isNum(d50) && atr ? d50 / atr : null, ivol: i ? i.vol : null, clx: i && isNum(i.clx) ? i.clx : r.clx, clxK: i && i.clx_k ? i.clx_k : (r.clx_k || []), d21: i && isNum(i.d21) ? i.d21 : r.d21, d50: i && isNum(i.d50) ? i.d50 : r.d50, earnD: earnDays(r), name: r.name || (i || {}).name });
+    });
+    // cột cảnh báo bán: gom các điều kiện bán / rủi ro đang có (đỏ = nặng, vàng = chú ý). Để bạn tự quyết định.
+    U.forEach((r) => {
+      const w = [];
+      if (isNum(r.to_stop) && r.to_stop < 0) w.push(['Thủng cắt lỗ', 2]);
+      else if (isNum(r.to_stop) && r.to_stop <= 2) w.push(['Gần cắt lỗ', 1]);
+      if (isNum(r.clx) && r.clx >= 3) w.push([`Cao trào ${r.clx}/6`, 2]);
+      if (isNum(r.atrx) && r.atrx >= 7) w.push([`Quá đà ATR ${n1(r.atrx)}`, 1]);
+      if (isNum(r.d50) && r.d50 < 0) w.push(['Dưới MA 50', 2]);
+      else if (isNum(r.d21) && r.d21 < 0) w.push(['Dưới EMA 21', 1]);
+      if (r.stage === 3 || r.stage === 4) w.push([`Giai đoạn ${r.stage}`, 2]);
+      if (!r.inTop && r.leader5) w.push(['Vừa rời top 100', 1]);
+      if (r.earnD !== null && r.earnD <= 7) w.push([`KQKD ${r.earnD} ngày`, 1]);
+      r.warn = w; r.warnS = w.reduce((t, x) => t + (x[1] === 2 ? 10 : 1), 0);
     });
     const GF = { all: () => true, top: (r) => r.inTop, su: (r) => r.su, wl: (r) => r.wl };
     const CF = { all: () => true, bo: (r) => isNum(r.vs) && r.vs >= 0 && r.vs <= 5, near: (r) => isNum(r.d21) && Math.abs(r.d21) <= 2,
-      ext: (r) => isNum(r.atrx) && r.atrx >= 7, stop: (r) => isNum(r.to_stop) && r.to_stop <= 2, earn: (r) => r.earnD !== null && r.earnD <= 7 };
+      warn: (r) => r.warn.length > 0, ext: (r) => isNum(r.atrx) && r.atrx >= 7, clx: (r) => isNum(r.clx) && r.clx >= 3, stop: (r) => isNum(r.to_stop) && r.to_stop <= 2, earn: (r) => r.earnD !== null && r.earnD <= 7 };
     const segG = (id, list, cur, set) => $(id).replaceChildren(...list.map(([k, tx]) => el('button', { type: 'button', 'aria-pressed': String(k === cur), text: tx, onclick: () => { set(k); drawBasket(); } })));
     segG('#bk-g', [['all', `Tất cả (${U.length})`], ['top', `Top 100 (${U.filter(GF.top).length})`], ['su', `Có setup (${U.filter(GF.su).length})`], ['wl', `★ Theo dõi (${U.filter(GF.wl).length})`]], bkG, (k) => { bkG = k; });
     const sel = $('#bk-su'), names = [...new Set(U.flatMap((r) => r.suList))].sort();
     if (sel && sel.dataset.n !== names.join('|')) { sel.dataset.n = names.join('|'); sel.replaceChildren(el('option', { value: '', text: 'Mọi loại setup' }), ...names.map((n) => el('option', { value: n, text: n }))); sel.value = names.includes(bkSu) ? bkSu : ''; sel.onchange = () => { bkSu = sel.value; drawBasket(); }; }
     const U1 = U.filter(GF[bkG]).filter((r) => !bkSu || r.suList.includes(bkSu));
-    segG('#bk-c', [['all', 'Tất cả'], ['bo', `Vượt điểm mua 0–5% (${U1.filter(CF.bo).length})`], ['near', `Sát EMA 21 (${U1.filter(CF.near).length})`], ['ext', `Quá đà ATR ≥ 7 (${U1.filter(CF.ext).length})`], ['stop', `Gần cắt lỗ (${U1.filter(CF.stop).length})`], ['earn', `KQKD ≤ 7 ngày (${U1.filter(CF.earn).length})`]], bkC, (k) => { bkC = k; });
+    segG('#bk-c', [['all', 'Tất cả'], ['warn', `Có cảnh báo bán (${U1.filter((r) => r.warn.length).length})`], ['bo', `Vượt điểm mua 0–5% (${U1.filter(CF.bo).length})`], ['near', `Sát EMA 21 (${U1.filter(CF.near).length})`], ['ext', `Quá đà ATR ≥ 7 (${U1.filter(CF.ext).length})`], ['clx', `Cao trào/parabol ≥ 3/6 (${U1.filter(CF.clx).length})`], ['stop', `Gần cắt lỗ (${U1.filter(CF.stop).length})`], ['earn', `KQKD ≤ 7 ngày (${U1.filter(CF.earn).length})`]], bkC, (k) => { bkC = k; });
     const D = idData;
     if (D) { const jst = new Date(D.generated).toLocaleString('vi-VN', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }), ix = D.index || {};
       $('#ml-badge').textContent = D.status; $('#ml-now').replaceChildren(el('b', { text: `Giá trong phiên, cập nhật ${jst} giờ Nhật. ` }), ['QQQ', 'SPY', 'IWM'].filter((k) => ix[k]).map((k) => `${k} ${spct(ix[k].chg)}`).join(' · ') + '.');
@@ -500,6 +514,8 @@
         { k: 'wl', label: '', f: (r) => wlBtn(r.t), sv: (r) => (r.wl ? 1 : 0) },
         { k: 't', label: 'Mã', tk: true },
         { k: 'grp', label: 'Nhóm', l: true, f: (r) => [r.inTop ? 'Top' : null, r.su ? 'Setup' : null, r.wl ? '★' : null].filter(Boolean).join(' · '), sv: (r) => (r.inTop ? 4 : 0) + (r.su ? 2 : 0) + (r.wl ? 1 : 0) },
+        { k: 'warnS', label: 'Cảnh báo bán', l: true, sv: (r) => -r.warnS, title: 'Đỏ: thủng cắt lỗ, cao trào ≥ 3/6, dưới MA 50, giai đoạn 3–4. Vàng: gần cắt lỗ (≤ 2%), quá đà ATR ≥ 7, dưới EMA 21, vừa rời top 100, KQKD ≤ 7 ngày.',
+          f: (r) => { if (!r.warn.length) return '—'; const f = document.createDocumentFragment(); r.warn.forEach(([tx, lv]) => f.append(el('span', { class: 'tag ' + (lv === 2 ? 'wn2' : 'wn1'), text: tx }))); return f; } },
         { k: 'rs_pos', label: 'Hạng', f: (r) => n0(r.rs_pos) },
         { k: 'ind', label: 'Ngành', l: true, f: (r) => r.ind || r.theme },
         { k: 'ind_rank', label: 'Hạng ngành', f: (r) => (isNum(r.ind_rank) ? `${r.ind_rank}/${S.latest.n_ind}` : '—') },
@@ -508,6 +524,8 @@
         { k: 'vs', label: 'So điểm mua', f: (r) => spct(r.vs), c: (r) => (CF.bo(r) ? 'up' : ''), title: 'Mã có setup: so với điểm mua của setup; mã khác: so với đỉnh nền gần nhất' },
         { k: 'to_stop', label: 'Cách cắt lỗ', f: (r) => spct(r.to_stop), c: (r) => (CF.stop(r) ? 'dn' : '') },
         { k: 'atrx', label: 'Bội số ATR', f: (r) => (isNum(r.atrx) ? n1(r.atrx) : '—'), c: (r) => (r.atrx >= 7 ? 'dn' : r.atrx >= 5 ? 'wa' : '') },
+        { k: 'clx', label: 'Cao trào', f: (r) => (isNum(r.clx) ? el('span', { title: r.clxK.length ? 'Đạt: ' + r.clxK.map((k) => CLX_N[k]).join('; ') : 'Chưa có dấu hiệu nào', text: `${r.clx}/6` }) : '—'), c: (r) => (r.clx >= 3 ? 'dn' : r.clx === 2 ? 'wa' : ''),
+          title: 'Dấu hiệu tăng cao trào/parabol (để cân nhắc chốt lời, chưa kiểm chứng): ' + Object.values(CLX_N).join('; ') },
         ...(D ? [{ k: 'ivol', label: 'KL dự kiến', f: (r) => (isNum(r.ivol) ? n1(r.ivol) + '×' : '—'), c: (r) => (r.ivol >= 1.5 ? 'up' : '') }] : []),
         { k: 'ev', label: 'Dòng tiền', sv: (r) => (evOf(r) || {}).score ?? null, f: (r) => { const x = evOf(r); return x ? el('span', { class: 'fl-dots', title: x.ev.map((e) => `${e.ok ? '✓' : '✗'} ${e.label}: ${e.detail}`).join('\n') }, ...x.ev.map((e) => el('i', { class: e.ok ? 'on' : '' })), ` ${x.score}/${x.n}`) : '—'; }, title: 'Số bằng chứng dòng tiền trên 9. Bấm tên cột để sắp xếp, rê chuột để xem thiếu gì' },
         { k: 'd20', label: 'So MA20', f: (r) => spct(bkD(r)), sv: bkD, c: (r) => cls(bkD(r)) },
@@ -1102,6 +1120,8 @@
     drawBasket();
   }
   const drawWL = () => drawBasket();
+  const CLX_N = { run: 'Tăng ≥ 25% trong 10 phiên', big: 'Phiên tăng mạnh nhất 3 tháng (≥ 5%) trong 5 phiên gần đây', vol: 'Khối lượng lớn nhất 3 tháng trong 5 phiên gần đây',
+    ups: 'Tăng ít nhất 7/10 phiên', gap: 'Gap tăng chưa lấp trong 3 phiên', far: 'Cách MA 50 ≥ 7 lần ATR%' };
   function drawHistChart(key) {
     const box = $('#ch-' + key);
     if (!box || box.closest('.tab').hidden) return;
@@ -2276,6 +2296,12 @@
     $('#m-title').textContent = s.name ? `${t} · ${s.name}` : t; setModalWL(t);
     const meta = $('#m-meta'); meta.replaceChildren();
     const add = (k, v) => meta.append(el('span', {}, k + ': ', el('b', { text: v })));
+    // cảnh báo cao trào / parabol: để bạn tự quyết định chốt lời (chưa kiểm chứng)
+    const cxRow = ((idData || {}).rows || []).find((x) => x.t === t) || s;
+    if (isNum(cxRow.clx) && cxRow.clx > 0) {
+      const ks = (cxRow.clx_k || []).map((k) => CLX_N[k]).filter(Boolean);
+      meta.append(el('span', { class: cxRow.clx >= 3 ? 'dn' : 'wa', title: ks.join('\n') }, `Cao trào ${cxRow.clx}/6${cxRow.clx >= 3 ? ' ⚠' : ''}: `, el('b', { text: ks.join(' · ') })));
+    }
     add('Ngành', s.ind || s.theme || '—'); if (isNum(s.ind_rank)) add('Hạng ngành', `${s.ind_rank}/${S.latest.n_ind}`); add('RS', n0(s.rs)); if (isNum(s.rs_pos)) add('Hạng RS', n0(s.rs_pos));
     if (s.stage) add('Giai đoạn', String(s.stage)); if (isNum(s.rev_yoy)) add('DT quý', spct(s.rev_yoy)); if (isNum(s.eps_yoy)) add('EPS quý', spct(s.eps_yoy)); if (s.earn) add('Báo cáo', fdate(s.earn)); add('Giá', n2(s.close)); add('1 tháng', spct(s.r21)); add('3 tháng', spct(s.r63)); add('Biên độ ngày', pct(s.adr)); add('So EMA 21', spct(s.d21));
     const box = $('#ch-modal');

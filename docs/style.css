@@ -358,3 +358,5 @@ body.fs-open{overflow:hidden}
 .wl-btn{font:inherit;font-size:15px;line-height:1;min-width:32px;min-height:32px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--muted);cursor:pointer}
 .wl-btn[aria-pressed=true]{color:var(--warn);border-color:var(--warn)}
 #m-wl{margin-left:auto;margin-right:8px}
+.tag.wn2{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad);border-color:transparent}
+.tag.wn1{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn);border-color:transparent}
