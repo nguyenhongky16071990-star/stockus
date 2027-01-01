@@ -1,0 +1,3 @@
+# Danh sách mã theo dõi riêng cho "Cập nhật nhanh trong phiên".
+# Mỗi dòng một mã (ví dụ: AXGN). Dòng bắt đầu bằng # là ghi chú, được bỏ qua.
+# Top 100 và các mã có setup hôm nay đã tự có, không cần ghi lại ở đây.
