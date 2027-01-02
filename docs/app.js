@@ -4,7 +4,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const LW = window.LightweightCharts;
-  const APP_VERSION = '2027.01.02-j'; // phải trùng với APP_VERSION trong pipeline/build.py
+  const APP_VERSION = '2027.01.02-m'; // phải trùng với APP_VERSION trong pipeline/build.py
   const S = { exits: null, groups: null, flow: null, lab: null, cond: null, paper: null, cycle: null, backtest: null, latest: null, history: [], stocks: [], setups: [], extended: [], themes: [], basket: [], industries: [], patterns: null, charts: null };
   const ranges = { up6c: -1, slope: -1, brma: -1 };   // khoảng thời gian của từng biểu đồ
   const built = new Set();    // tab đã vẽ
@@ -303,6 +303,7 @@
     ], rows, { sort: 'all' });
   }
   function drawLongLeg() {
+    if (!$('#lt-leg-card')) return;   // thẻ đã bỏ khỏi trang
     const LB = S.longbt || {}; if (!(LB.legends || []).length) return;
     $('#lt-leg-card').hidden = false;
     yearTable($('#tb-lt-leg'), LB.legends);
@@ -498,6 +499,19 @@
     if (D) { const jst = new Date(D.generated).toLocaleString('vi-VN', { timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }), ix = D.index || {};
       $('#ml-badge').textContent = D.status; $('#ml-now').replaceChildren(el('b', { text: `Giá trong phiên, cập nhật ${jst} giờ Nhật. ` }), ['QQQ', 'SPY', 'IWM'].filter((k) => ix[k]).map((k) => `${k} ${spct(ix[k].chg)}`).join(' · ') + '.');
     } else { $('#ml-badge').textContent = 'Giá đóng cửa'; $('#ml-now').textContent = `Giá đóng cửa phiên ${fdate(S.latest.asof)}. Khi workflow "Cập nhật nhanh top 100" chạy trong phiên, bảng tự chuyển sang giá trong phiên.`; }
+    // kiểm chứng cảnh báo bán (longbt.climax)
+    const CX = (S.longbt || {}).climax || [];
+    const tc = $('#tb-clx');
+    if (tc && !tc.dataset.done) { tc.dataset.done = '1'; table(tc, [
+      { k: 'name', label: 'Hôm đó', l: true },
+      { k: 'per_year', label: 'Số lần/năm (cả nhóm mã)', f: (r) => (r.name.startsWith('Mọi') ? '—' : n1(r.per_year)) },
+      { k: 'r5', label: '5 phiên sau', f: (r) => spct(r.r5), c: (r) => cls(r.r5) },
+      { k: 'r10', label: '10 phiên sau', f: (r) => spct(r.r10), c: (r) => cls(r.r10) },
+      { k: 'r21', label: '1 tháng sau', f: (r) => spct(r.r21), c: (r) => cls(r.r21) },
+      { k: 'w21', label: '% lần tăng (1 tháng)', f: (r) => pct(r.w21, 0) },
+      { k: 'dd10', label: '% lần giảm sâu ≥ 10% trong 1 tháng', f: (r) => pct(r.dd10, 0), c: (r) => (r.dd10 >= 30 ? 'dn' : '') },
+    ], CX, { sort: null, empty: 'Chưa có: kết quả có sau lần chạy "Cập nhật hằng ngày" tới (lần đầu lâu hơn vì phải tải lại lịch sử dài).' });
+      const LB = S.longbt || {}; $('#clx-note').textContent = CX.length ? `Đo trên ${fdate(LB.from)} – ${fdate(LB.to)} (${LB.src || ''}). Chỉ các mã còn niêm yết, nên mã đã sập hẳn không có trong mẫu.` : ''; }
     // ô thêm / xóa mã theo dõi
     const chips = $('#wl-chips');
     if (chips) chips.replaceChildren(...(myWL.length ? myWL.map((t) => el('button', { type: 'button', class: 'chip', title: 'Bỏ khỏi danh sách theo dõi', onclick: () => wlToggle(t) }, t + ' ×')) : [el('span', { class: 'muted small', text: 'Chưa có mã nào.' })]),
@@ -797,6 +811,7 @@
     $('#hold-val-note').textContent = HV.length ? `Đo mỗi 5 phiên trong những ngày QQQ cách đỉnh 60 phiên từ 8% trở lên (${n0((HV[0] || {}).days)} ngày), ${fdate(LB.from)} – ${fdate(LB.to)}, ${LB.src}. Chỉ gồm mã còn niêm yết nên con số lạc quan hơn thực tế; quan trọng là so giữa các nhóm.` : '';
   }
   function drawGates() {
+    if (!$('#gate-card')) return;   // thẻ đã bỏ khỏi trang
     const B = (S.backtest || {}).gates || {}, AC = (S.smi || {}).alert_cmp || {};
     if (!(B.rows || []).length && !(AC.rows || []).length) return;
     $('#gate-card').hidden = false;
@@ -2230,12 +2245,7 @@
         { k: 'rs_pos', label: 'Hạng RS', f: (r) => n0(r.rs_pos) },
         { k: 'ind_rank', label: 'Hạng ngành', f: (r) => (isNum(r.ind_rank) ? `${r.ind_rank}/${S.latest.n_ind}` : '—') },
         { k: 'stage', label: 'Giai đoạn', f: (r) => r.stage ?? '—' },
-        { k: 'px', label: 'Giá', f: (r) => n2(r.px) },
-        { k: 'ichg', label: D ? 'Hôm nay' : 'Phiên', f: (r) => spct(r.ichg), c: (r) => cls(r.ichg) },
-        { k: 'vs', label: 'So điểm mua', f: (r) => spct(r.vs), c: (r) => (CF.bo(r) ? 'up' : ''), title: 'Mã có setup: so với điểm mua của setup; mã khác: so với đỉnh nền gần nhất' },
-        { k: 'to_stop', label: 'Cách cắt lỗ', f: (r) => spct(r.to_stop), c: (r) => (CF.stop(r) ? 'dn' : '') },
-        { k: 'atrx', label: 'Bội số ATR', f: (r) => (isNum(r.atrx) ? n1(r.atrx) : '—'), c: (r) => (r.atrx >= 7 ? 'dn' : r.atrx >= 5 ? 'wa' : '') },
-        ...(D ? [{ k: 'ivol', label: 'KL dự kiến', f: (r) => (isNum(r.ivol) ? n1(r.ivol) + '×' : '—'), c: (r) => (r.ivol >= 1.5 ? 'up' : '') }] : []),
+        { k: 'close', label: 'Giá', f: (r) => n2(r.close) },
         { k: 'chg', label: 'Phiên', f: (r) => spct(r.chg), c: (r) => cls(r.chg) },
         { k: 'r21', label: '1 tháng', f: (r) => spct(r.r21), c: (r) => cls(r.r21) },
         { k: 'r63', label: '3 tháng', f: (r) => spct(r.r63), c: (r) => cls(r.r63) },

@@ -58,13 +58,14 @@
       <div class="tools"><span class="muted small">Bắt buộc phải có:</span><div class="chips" role="group" aria-label="Bằng chứng bắt buộc" id="bk-ek"></div></div>
       <p class="dc-main" id="bk-count"></p>
       <div class="tbl tall"><table id="tb-basket"></table></div>
+      <details class="dc-more"><summary>Kiểm chứng: cảnh báo bán nào đúng hơn? Cao trào, bội số ATR hay thủng MA 20 / MA 50 (2020–2026)</summary><p class="note">Ngày đầu tiên một mã mạnh (RS ≥ 80, đủ thanh khoản) chạm từng tín hiệu, giá sau đó so với mọi mã RS ≥ 80. Tín hiệu bán tốt là tín hiệu mà sau đó giá thấp hơn rõ dòng "để so" và hay giảm sâu hơn; tín hiệu nào có số "1 tháng sau" thấp nhất là bán đúng lúc nhất.</p><div class="tbl"><table id="tb-clx"></table></div><p class="note" id="clx-note"></p></details>
       <div class="tools"><button type="button" class="btn sm ghost" id="wl-copy">Chép danh sách ★ theo dõi</button><a class="btn sm ghost" id="wl-gh" target="_blank" rel="noopener">Mở tệp theo dõi trên GitHub</a><span class="muted small" id="wl-msg"></span></div>
     </article>
     <article class="card dc-card" id="dc-card" hidden>
       <div class="card-top"><h3>Hôm nay nên làm gì?</h3><span class="dc-badge" id="dc-badge"></span></div>
       <p class="dc-main" id="dc-main"></p>
       <details class="dc-more"><summary>Vì sao chọn điều kiện này (kiểm chứng 2020–2026)</summary>
-        <p class="note">Mỗi dòng: chỉ mở lệnh các setup (tab Hiệu quả setup) khi điều kiện đúng. Ô quyết định dùng điều kiện có tổng R cao nhất. Sụt giảm lớn nhất là mức tụt sâu nhất của đường R cộng dồn.</p>
+        <p class="note">Mỗi dòng: chỉ mở lệnh các setup khi điều kiện đúng. Ô quyết định dùng điều kiện có tổng R cao nhất. Sụt giảm lớn nhất là mức tụt sâu nhất của đường R cộng dồn.</p>
         <div class="tbl"><table id="tb-dc"></table></div>
       </details>
     </article>
@@ -131,7 +132,7 @@
     <div class="tiles" id="ov-tiles"></div>
 
     <div>
-      <article class="card"><h3>QQQ và các đường EMA</h3><p class="note">Nền màu theo xu hướng: xanh = Tốt, vàng = Giằng co, đỏ = Xấu.</p><div class="range" data-chart="qqq"></div><div class="chart" id="ch-qqq"></div></article>
+      
     </div>
   </section>
 
@@ -264,7 +265,7 @@
     </div>
     <div class="mv" data-mv="pat" hidden>
     <article class="card">
-      <h3>Mã vừa có tín hiệu mẫu hình hôm nay</h3><p class="note">Kết quả gần đây của từng mẫu hình nằm ở tab Hiệu quả setup.</p>
+      <h3>Mã vừa có tín hiệu mẫu hình hôm nay</h3><p class="note">Mẫu hình nào đang được thị trường thưởng: xem biểu đồ "Breakout hay mua điều chỉnh?" ở Tổng quan.</p>
       <div class="tools"><select id="sel-sig" aria-label="Lọc theo mẫu hình"><option value="">Mọi mẫu hình</option></select><span class="muted small" id="sig-count"></span></div>
       <div class="tbl"><table id="tb-sig"></table></div>
     </article>
@@ -475,69 +476,6 @@
   </section>
 
   <!-- KIỂM CHỨNG -->
-  <section id="tab-backtest" class="tab" role="tabpanel" hidden>
-    <div class="intro">
-      <h2>Phương pháp nào đang thật sự hiệu quả?</h2>
-      <p>Mỗi ngày trong quá khứ, app tìm các mã đạt tiêu chí của từng huyền thoại, vào lệnh và bán đúng theo quy tắc của người đó, rồi cộng kết quả. Kết quả tính theo R: +2R nghĩa là lãi gấp đôi số tiền chấp nhận rủi ro cho lệnh đó.</p>
-    </div>
-    <article class="card notes"><h3>Nhận xét</h3><ul id="bt-notes"></ul><p class="note" id="bt-range"></p><p class="note"><b>Có áp dụng quy tắc phòng thủ:</b> không mở lệnh mới khi xu hướng QQQ "Xấu"; khi chỉ số mất điều kiện thị trường của từng người 2 phiên liên tiếp (ví dụ Minervini: QQQ dưới SMA 50; Weinstein: dưới đường 30 tuần; Kell: dưới EMA 21) thì bán hết và đứng ngoài. Cột "Nếu KHÔNG phòng thủ" cho thấy kết quả khi bỏ các quy tắc này.</p></article>
-    <article class="card" id="lt-leg-card" hidden>
-      <h3>Kiểm chứng dài hạn theo từng năm: phương pháp nào dương qua nhiều kiểu thị trường?</h3>
-      <p class="note" id="lt-leg-note"></p>
-      <div class="tbl"><table id="tb-lt-leg"></table></div>
-    </article>
-    <article class="card" id="gate-card" hidden>
-      <h3>Bộ lọc thị trường khi mua cổ phiếu riêng lẻ</h3>
-      <p class="note">Cùng điểm mua, cùng quy tắc bán của các phương pháp huyền thoại, chỉ khác điều kiện được phép mở lệnh mới. Pha top 100 tính không làm mượt (không dùng dữ liệu tương lai). Đã thử và bỏ: lọc bằng SMI tuần (QQQ từ 1999: ngày SMI trên hay dưới đường tín hiệu cho kết quả như nhau, đổi chiều ~26 lần/năm).</p>
-      <p class="note" id="gate-verdict"></p>
-      <div class="tbl"><table id="tb-gate-bt"></table></div>
-      <h4 class="sub-h">QQQ sau đó, theo màu đèn và pha top 100</h4>
-      <div class="tbl"><table id="tb-gate-al"></table></div>
-      <p class="note" id="gate-src"></p>
-    </article>
-    <article class="card">
-      <h3>Bảng tổng hợp</h3>
-      <p class="note">Kỳ vọng dương và hệ số lợi nhuận trên 1,5 là phương pháp có lợi thế. Ba cột QQQ Tốt / Giằng co / Xấu: kỳ vọng và số lệnh khi vào lệnh trong từng trạng thái thị trường, để chọn kiểu chơi hợp với thị trường hiện tại.</p>
-      <div class="tbl"><table id="tb-bt"></table></div>
-    </article>
-    <article class="card">
-      <h3>Đường cộng dồn R</h3>
-      <p class="note">Tổng R tích lũy theo ngày đóng lệnh. Đường dốc lên đều là phương pháp ổn định; dốc xuống gần đây là phương pháp đang mất hiệu quả. Bấm tên để ẩn/hiện.</p>
-      <div class="btchips" id="bt-chips"></div>
-      <div class="range" data-chart="bt"></div><div class="chart tall-ch" id="ch-bt"></div>
-    </article>
-    <div class="grid2">
-      <article class="card full">
-        <div class="card-top"><h3>Các lệnh gần nhất</h3><select id="bt-sel" aria-label="Chọn phương pháp"></select></div>
-        <div class="tbl"><table id="tb-bttr"></table></div>
-      </article>
-    </div>
-    <article class="card">
-      <h3>Tài khoản ảo: theo dõi thật từ khi khởi tạo</h3>
-      <p class="note">Mỗi huyền thoại được giao 60.000 USD ảo, tự đặt lệnh theo đúng quy tắc của người đó bằng giá thật mỗi ngày (không biết trước tương lai). Mỗi tài khoản dùng đúng quy tắc của người đó: điều kiện thị trường, cỡ vị thế, stop, chốt từng phần, chốt hết. Xem chi tiết ở mục "Quy tắc đang áp dụng" bên dưới.</p>
-      <ul class="small-list" id="pp-notes"></ul>
-      <ul class="pp-common" id="pp-common"></ul>
-      <div class="tbl"><table id="tb-pp"></table></div>
-    </article>
-    <article class="card">
-      <div class="card-top"><h3>Tài khoản ảo: chi tiết lệnh</h3><select id="pp-sel" aria-label="Chọn tài khoản"></select></div>
-      <details class="pp-rules" open><summary>Quy tắc đang áp dụng</summary><ol id="pp-rules"></ol></details>
-      <h4 class="sub-h">Đang giữ</h4><div class="tbl"><table id="tb-pp-open"></table></div>
-      <h4 class="sub-h">Lệnh chờ mua</h4><div class="tbl"><table id="tb-pp-pend"></table></div>
-      <h4 class="sub-h">Đã đóng</h4><div class="tbl"><table id="tb-pp-closed"></table></div>
-      <p class="note">Dấu ↺: lệnh thuộc giai đoạn chạy lại 6 tháng quá khứ khi khởi tạo (giá cắt đúng từng ngày, riêng số liệu cơ bản dùng bản hiện tại). Từ ngày khởi tạo trở đi là theo dõi thật, không biết trước tương lai.</p>
-    </article>
-    <article class="card">
-      <h3>Cách kiểm chứng và giới hạn</h3>
-      <ul class="small-list">
-        <li>Chỉ dùng giá và khối lượng. Điều kiện về doanh thu/EPS không có dữ liệu lịch sử nên không đưa vào kiểm chứng (khác tài khoản ảo bên trên, nơi dùng cả số liệu cơ bản hiện tại).</li>
-        <li>Lệnh chờ mua khi vượt mức giá (đỉnh phiên hoặc pivot) chỉ khớp nếu giá chạm mức đó; nếu giá thủng stop trước thì bỏ. Ngày khớp mà giá chạm stop thì tính lỗ ngay.</li>
-        <li>Quy tắc vào lệnh, stop, chốt từng phần, chốt hết và điều kiện thị trường giống hệt tài khoản ảo (xem "Quy tắc đang áp dụng" ở trên). Mỗi mã chỉ một lệnh mở cho mỗi phương pháp, không giới hạn vốn. Trượt giá 0,1% mỗi lần khớp, không tính phí.</li>
-        <li>Chỉ dùng các mã còn niêm yết hôm nay, nên kết quả có phần lạc quan hơn thực tế. Dữ liệu giá ngày, nên stop thực tế theo nến trong phiên có thể chặt hơn.</li>
-        <li>Kết quả quá khứ không bảo đảm tương lai. Dùng để so sánh các phương pháp với nhau và theo thời gian, không phải để dự báo lợi nhuận.</li>
-      </ul>
-    </article>
-  </section>
 
   <!-- DANH MỤC MÔ PHỎNG -->
 
@@ -654,16 +592,15 @@
       <ol>
         <li><b>Thị trường có ủng hộ mua không?</b> Xem nhóm Thị trường: Tổng quan → ô "Hôm nay nên làm gì?" (Mua mới / Chỉ theo dõi / Đứng ngoài, chọn theo kiểm chứng 2020–2026) và bảng Tín hiệu thị trường đã kiểm chứng.</li>
         <li><b>Tiền đang vào ngành nào, mã nào?</b> Xem tab Ngành → Điểm ngành dẫn, và Radar dòng tiền ở tab Mã hôm nay → Dòng tiền.</li>
-        <li><b>Mua ở đâu, sai khi nào, và kiểu mua này có lợi thế không?</b> Xem tab Hiệu quả setup → Tín hiệu hôm nay, bấm vào mã để mở "Ba câu hỏi trước khi mua".</li>
+        <li><b>Mua ở đâu, sai khi nào, và kiểu mua này có lợi thế không?</b> Xem Mã hôm nay → Tín hiệu hôm nay, bấm vào mã để mở "Ba câu hỏi trước khi mua".</li>
       </ol>
       <h4 class="sub-h">7 điểm khác biệt so với các trang lọc cổ phiếu thông thường</h4>
       <ol>
         <li><b>Nhìn vào bên trong chỉ số.</b> Theo dõi riêng 100 mã mạnh nhất (tab Chu kỳ &amp; Top 100). Các mã dẫn dắt thường gãy trước chỉ số, nên đây là hệ thống báo động sớm.</li>
-        <li><b>Hỏi xem thị trường có đang thưởng cho breakout không.</b> Bảng mẫu hình ở tab Hiệu quả setup và điểm Follow-through. Breakout thất bại hàng loạt là lúc đứng ngoài, dù chỉ số còn đẹp.</li>
+        <li><b>Hỏi xem thị trường có đang thưởng cho breakout không.</b> Biểu đồ "Breakout hay mua điều chỉnh?" ở Tổng quan và điểm Follow-through. Breakout thất bại hàng loạt là lúc đứng ngoài, dù chỉ số còn đẹp.</li>
         <li><b>Không tin một chỉ báo.</b> Ô quyết định chỉ dùng điều kiện đã kiểm chứng qua nhiều năm; ngành dẫn cần 7 bằng chứng; mỗi cổ phiếu có 9 bằng chứng dòng tiền. Luôn có danh sách "bằng chứng còn thiếu".</li>
         <li><b>Mọi tín hiệu đều được chấm điểm bằng lịch sử,</b> tính theo R (bội số rủi ro) sau trượt giá, có khoảng tin cậy và kết quả ngoài mẫu. Nếu một setup không có lợi thế trong điều kiện hiện tại, trang sẽ nói thẳng.</li>
         <li><b>Kết quả thay đổi theo điều kiện thị trường.</b> Cùng một mẫu hình VCP có thể rất tốt khi thị trường khỏe và rất tệ khi thị trường yếu. Tab Hiệu quả setup chia rõ điều này.</li>
-        <li><b>Các huyền thoại giao dịch song song bằng tiền ảo</b> (tab Kiểm chứng huyền thoại, phần Tài khoản ảo), mỗi người đúng quy tắc của mình, để thấy phong cách nào hợp thị trường hiện tại.</li>
         <li><b>Tự cảnh báo khi chỉ số "lừa".</b> Ví dụ QQQ tăng nhưng số mã lập đáy nhiều hơn số mã lập đỉnh, hoặc chỉ vài mã vốn hóa lớn kéo cả chỉ số.</li>
       </ol>
       <h4 class="sub-h">Mỗi biểu đồ đều có nút "Cách đọc biểu đồ này"</h4>
