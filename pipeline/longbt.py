@@ -21,7 +21,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / "pipeline" / "cache" / "longbt.json"
-VER = 9
+VER = 10
 START = "2019-01-01"
 N_TICK = 1200
 NAMES = {"mm": "Mark Minervini", "wo": "William O'Neil", "sw": "Stan Weinstein",
@@ -344,6 +344,51 @@ def holders_test(res, step: int = 5) -> list:
     return out
 
 
+def climax_test(res, step: int = 1) -> list:
+    """Cảnh báo bán có ích không: sau ngày đầu tiên một mã mạnh (RS ≥ 80, đủ thanh khoản) đạt cao trào ≥ 3/6
+    hoặc bội số ATR ≥ 7, giá 5/10/21 phiên sau so với các mã RS ≥ 80 khác cùng ngày."""
+    import climax as _clx
+    C, H, L, V, liq, rs = res["C"], res["H"], res["L"], res["V"], res["liquid"], res["rs"]
+    F = _clx.frames(H, L, C, V)
+    atr = ((H / L) - 1).rolling(20, min_periods=15).mean() * 100
+    e50 = C.ewm(span=50, adjust=False).mean()
+    atrx = (C / e50 - 1) * 100 / atr.replace(0, np.nan)
+    strong = (liq & (rs >= 80)).fillna(False)
+
+    def first(cond):   # ngày đầu tiên đạt sau ít nhất 10 phiên không đạt
+        cond = cond.fillna(False) & strong
+        prev = cond.shift(1).rolling(10, min_periods=1).max().fillna(0).astype(bool)
+        return cond & ~prev
+
+    sigs = {"Cao trào ≥ 3/6 (ngày đầu)": first(F["n"] >= 3), "Cao trào ≥ 4/6 (ngày đầu)": first(F["n"] >= 4),
+            "Bội số ATR ≥ 7 (ngày đầu)": first(atrx >= 7), "Bội số ATR ≥ 10 (ngày đầu)": first(atrx >= 10),
+            # để so: tín hiệu bán quen thuộc theo đường trung bình (ngày đầu đóng cửa dưới, sau ≥ 10 phiên nằm trên)
+            "Đóng cửa dưới MA 20 (ngày đầu)": first(C < C.rolling(20, min_periods=15).mean()),
+            "Đóng cửa dưới MA 50 (ngày đầu)": first(C < C.rolling(50, min_periods=40).mean())}
+    n = len(C)
+    st = res["start"]
+    out = []
+    fw = {h: (C.shift(-h) / C - 1).values * 100 for h in (5, 10, 21)}
+    lowf = (L[::-1].rolling(21, min_periods=5).min()[::-1].shift(-1) / C - 1).values * 100   # đáy thấp nhất 21 phiên sau
+    base_m = strong.values
+    rows = [("Mọi mã RS ≥ 80 (để so)", base_m)] + [(k, v.values) for k, v in sigs.items()]
+    for name, m in rows:
+        rec = {"name": name}
+        idx = [(i, j) for i in range(st, n - 21, 1 if name.startswith("Mọi") is False else 5) for j in np.where(m[i])[0]]
+        rec["n"] = len(idx)
+        rec["per_year"] = _r(len(idx) / max(1, (n - st) / 252), 1)
+        for h in (5, 10, 21):
+            x = np.array([fw[h][i, j] for i, j in idx])
+            x = x[np.isfinite(x)]
+            rec[f"r{h}"] = _r(np.mean(x), 1) if len(x) else None
+            rec[f"w{h}"] = _r(np.mean(x > 0) * 100, 0) if len(x) else None
+        d = np.array([lowf[i, j] for i, j in idx])
+        d = d[np.isfinite(d)]
+        rec["dd10"] = _r(np.mean(d <= -10) * 100, 0) if len(d) else None
+        out.append(rec)
+    return out
+
+
 def compute(raw_recent: dict, universe: pd.DataFrame, demo: bool = False) -> dict:
     now = datetime.now(timezone.utc)
     if not demo and CACHE.exists():
@@ -399,6 +444,11 @@ def compute(raw_recent: dict, universe: pd.DataFrame, demo: bool = False) -> dic
         print("Kiểm chứng dài hạn: lỗi mã giữ sức mạnh", e, file=sys.stderr)
         hold = []
     try:
+        clx = climax_test(res)
+    except Exception as e:
+        print("Kiểm chứng dài hạn: lỗi cảnh báo cao trào", e, file=sys.stderr)
+        clx = []
+    try:
         lead = lead_tests(res["hist"], res["start"])
     except Exception as e:
         print("Kiểm chứng dài hạn: lỗi nhóm dẫn đầu", e, file=sys.stderr)
@@ -416,7 +466,7 @@ def compute(raw_recent: dict, universe: pd.DataFrame, demo: bool = False) -> dic
     except Exception as e:
         print("Kiểm chứng dài hạn: lỗi chuỗi 6 đặc điểm", e, file=sys.stderr)
         up6s = {}
-    out = {"ver": VER, "built": now.isoformat(), "filters": flt, "holders": hold, "lead": lead, "up6": up6, "up6_series": up6s, "src": src, "from": dates[res["start"]].strftime("%Y-%m-%d"), "to": dates[-1].strftime("%Y-%m-%d"),
+    out = {"ver": VER, "built": now.isoformat(), "filters": flt, "holders": hold, "climax": clx, "lead": lead, "up6": up6, "up6_series": up6s, "src": src, "from": dates[res["start"]].strftime("%Y-%m-%d"), "to": dates[-1].strftime("%Y-%m-%d"),
            "n_stocks": res["n_stocks"], "qqq_years": qy, "legends": legends, "setups": setups, "top": top_tests(res["hist"]),
            "note": "Chỉ gồm các mã còn niêm yết hôm nay nên kết quả đẹp hơn thực tế một chút. Có áp dụng quy tắc phòng thủ như kiểm chứng hằng ngày. Setup: cột 'Khi QQQ không Xấu' là chỉ tính lệnh mở khi xu hướng QQQ không Xấu."}
     if not demo:

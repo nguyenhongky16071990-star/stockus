@@ -107,7 +107,7 @@ def main():
         bar_date = d.index[-1].strftime("%Y-%m-%d")
         e9 = c.ewm(span=9, adjust=False).mean().iloc[-1]
         e21 = c.ewm(span=21, adjust=False).mean().iloc[-1]
-        s50 = c.rolling(50).mean().iloc[-1]
+        s50 = c.ewm(span=50, adjust=False).mean().iloc[-1]      # EMA 50, giống lần chạy cuối ngày (cột "cách MA 50")
         tr = pd.concat([h - l, (h - c.shift()).abs(), (l - c.shift()).abs()], axis=1).max(axis=1)
         atr_pct = (tr.iloc[-15:-1].mean() / prev) * 100          # ATR 14 phiên đã đóng cửa, tính theo % giá
         d50 = (px / s50 - 1) * 100

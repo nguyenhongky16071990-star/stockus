@@ -28,7 +28,7 @@ DATA = ROOT / "docs" / "data"
 CONFIG = json.loads((ROOT / "pipeline" / "config.json").read_text(encoding="utf-8"))
 INDEXES = ["QQQ", "SPY", "IWM", "SMH", "IGV"]
 FIELDS = ["Open", "High", "Low", "Close", "Volume"]
-APP_VERSION = "2027.01.02-j"  # phải trùng với APP_VERSION trong docs/app.js
+APP_VERSION = "2027.01.02-m"  # phải trùng với APP_VERSION trong docs/app.js
 
 
 # ---------------------------------------------------------------- tải dữ liệu
@@ -711,7 +711,8 @@ def compute(raw: dict[str, pd.DataFrame], universe: pd.DataFrame, light: bool = 
     ind_rank_p = pd.DataFrame({t: (g_rank[ind_s[t]] if ind_s[t] in g_rank else pd.Series(np.nan, index=dates)) for t in stocks})
     n_ind0 = int(g_rank.iloc[-1].notna().sum()) or 1
     try:
-        if light:
+        if light or not cfg.get("legends_bt", False):
+            # kiểm chứng các huyền thoại đã bỏ khỏi trang (01/2027): chỉ tính tín hiệu VSA hôm nay, không chạy lại lệnh
             vs_ = backtest.vsa_signals(O, H, L, C, V, e21, e50, s150, v50, liquid)
             raise _Light({t: [n for n, sg in vs_.items() if bool(sg[t].iloc[-1])] for t in stocks})
         bt, vsa_today = backtest.run(dict(O=O, H=H, L=L, C=C, V=V, e9=e9, e21=e21, e50=e50, s150=s150, v50=v50, adr=adr, dv=dv,
@@ -723,7 +724,8 @@ def compute(raw: dict[str, pd.DataFrame], universe: pd.DataFrame, light: bool = 
         bt["notes"] = backtest.notes(bt, {"ml": "Martin Luk", "qm": "Qullamaggie", "mm": "Mark Minervini", "wo": "William O'Neil",
                                           "sw": "Stan Weinstein", "pb": "Pradeep Bonde", "ok": "Oliver Kell"})
     except _Light as lt:
-        bt, vsa_today = {"strategies": {}, "vsa_types": [], "notes": []}, lt.args[0]
+        _nd = len(dates)
+        bt, vsa_today = {"strategies": {}, "vsa_types": [], "notes": [], "_start": min(max(260, _nd - int(cfg.get("bt_days", 500))), _nd - 30)}, lt.args[0]
     except Exception as e:  # kiểm chứng lỗi không làm hỏng cả lần chạy
         print("Kiểm chứng lỗi:", e, file=sys.stderr)
         bt, vsa_today = {"strategies": {}, "vsa_types": [], "notes": ["Chưa chạy được phần kiểm chứng."]}, {}
@@ -744,7 +746,7 @@ def compute(raw: dict[str, pd.DataFrame], universe: pd.DataFrame, light: bool = 
             traceback.print_exc()
             print("Kiểm chứng dài hạn setup lỗi:", e, file=sys.stderr)
         return {"bt": bt, "bt_raw": bt_raw, "lab_trades": lab_tr, "dates": dates, "start": bt_start, "hist": hist, "n_stocks": len(stocks),
-                "C": C, "holders": holders, "liquid": liquid, "rs": rs, "qc": qc}
+                "C": C, "H": H, "L": L, "V": V, "holders": holders, "liquid": liquid, "rs": rs, "qc": qc}
     upv = V.where(C > C.shift(1), 0).rolling(50, min_periods=30).sum()
     dnv = V.where(C < C.shift(1), 0).rolling(50, min_periods=30).sum()
     udv = upv / dnv.replace(0, np.nan)
@@ -776,7 +778,7 @@ def compute(raw: dict[str, pd.DataFrame], universe: pd.DataFrame, light: bool = 
 
     # ---- chốt lãi thế nào: so sánh các cách bán trên cùng điểm mua thật
     exits = {"exits": [], "notes": []}
-    if not light:
+    if not light and cfg.get("exits", False):     # bảng "Cách bán" đã bỏ khỏi trang (01/2027)
         import exitlab
         try:
             exits = exitlab.analyze(dict(C=C, H=H, L=L, O=O, V=V, rs=rs, liquid=liquid, v50=v50),
@@ -1413,6 +1415,10 @@ def run_paper(raw, uni, out, F, demo=False):
     return paper.summary(st, raw)
 
 
+class _Skip(Exception):
+    pass
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--demo", action="store_true", help="dùng dữ liệu giả lập")
@@ -1443,7 +1449,11 @@ def main():
     if a.demo:
         out["latest"]["demo"] = True
     try:
+        if not CONFIG.get("paper", False):        # tài khoản ảo của các huyền thoại đã bỏ khỏi trang (01/2027)
+            raise _Skip()
         out["paper"] = run_paper(raw, uni, out, F or {}, demo=a.demo)
+    except _Skip:
+        out["paper"] = {"accounts": {}}
     except Exception as e:  # danh mục mô phỏng lỗi không làm hỏng cả trang
         import traceback
         traceback.print_exc()
